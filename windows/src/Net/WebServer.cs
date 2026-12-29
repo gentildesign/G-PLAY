@@ -101,6 +101,8 @@ namespace GPlay.Net
                 string apk = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "G-PLAY.apk");
                 if (path == "/application.json") { Answer(s, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes("{\"apk\":" + (File.Exists(apk) ? "true" : "false") + "}"), true); continue; }
                 if (path == "/G-PLAY.apk" && File.Exists(apk)) { Answer(s, 200, "application/vnd.android.package-archive", File.ReadAllBytes(apk), false); return; }
+                // La page qui montre ce qu'un jeu web reçoit
+                if (path == "/essai-web") { using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("essai-web.html")) { byte[] p = new byte[r.Length]; r.Read(p, 0, p.Length); Answer(s, 200, "text/html; charset=utf-8", p, true); } continue; }
                 if (path == "/") path = "/index.html";
                 byte[] body = Find(path);
                 if (body == null) Answer(s, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"), true); else Answer(s, 200, TypeOf(path), body, true);

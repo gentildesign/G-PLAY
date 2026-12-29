@@ -39,6 +39,9 @@ namespace GPlay.Core
         /// <summary>Vrai quand Windows tarde à montrer la manette aux jeux : barre de jeu ouverte, ou plus de quatre manettes.</summary>
         public bool Hidden; int misses;
 
+        /// <summary>Clavier et souris de remplacement, et s'ils servent en ce moment.</summary>
+        public KeyboardMouse Keys; public bool Typing;
+
         readonly ButtonGate gate = new ButtonGate(Second / 50);
         InputMessage last; bool started, resync; uint sequence; ushort edge;
         byte leftPeak = 255, rightPeak = 255;
@@ -107,6 +110,10 @@ namespace GPlay.Core
             Shown = s;
             if (profile != null) profile.Apply(ref s);
             if (MuteGuide) s.Buttons &= ~Buttons.Guide;
+            // Au clavier, la manette virtuelle reste au repos : un jeu qui lit les deux ne doit pas tout recevoir en double
+            bool typing = Keys != null && profile != null && profile.Keyboard && !TestMode && !Lost && Keys.Ready;
+            if (typing) { Keys.Follow(Id, Slot, ref s); s = new PadState(); } else if (Typing) Keys.Release(Id);
+            Typing = typing;
             if (!force && hasPrevious && Same(ref s, ref previousOutput)) return;
             VirtualPad pad = Pad;
             if (pad != null && pad.Submit(ref s)) { previousOutput = s; hasPrevious = true; }

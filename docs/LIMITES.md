@@ -6,10 +6,14 @@ Ces limites viennent de Windows, d'Apple ou du pilote. G PLAY ne les cache pas e
 
 - **Quatre manettes XInput au plus.** Windows n'a que quatre places, toutes marques confondues. Un cinquième téléphone est prévenu qu'il n'a pas de place.
 - **Le bouton central ouvre la Game Bar.** Tant qu'elle est ouverte, Windows lui réserve toutes les manettes et le jeu ne reçoit plus rien. C'est aussi le cas avec une vraie manette. On peut couper ce bouton dans les réglages de G PLAY.
+- **Le menu Démarrer ouvert semble faire de même.** Constaté sous Windows 11 : les essais échouent tant qu'il est ouvert et passent une fois fermé.
 - **La manette virtuelle repose sur ViGEmBus.** Ce pilote est signé et marche sous Windows 10 et 11, mais son auteur ne le développe plus depuis novembre 2023 ([annonce](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)). Si une future version de Windows le bloquait, il faudrait en changer. Seul le dossier `windows/src/Emulation/` en dépend.
 - **Manettes visibles : Xbox 360 et DualShock 4.** ViGEmBus ne sait pas imiter une DualSense. Les gâchettes à résistance et les vibrations fines de la PS5 sont donc absentes.
 - **Certains anti-triche refusent les manettes virtuelles.** Ce choix appartient au jeu. G PLAY ne cherche pas à le contourner.
-- **Une fenêtre lancée en administrateur** ne reçoit pas les mouvements de souris du pavé tactile, sauf si G PLAY l'est aussi. La manette n'est pas concernée.
+- **Une fenêtre lancée en administrateur** ne reçoit ni les mouvements de souris du pavé tactile ni les touches du mode clavier, sauf si G PLAY l'est aussi. La manette n'est pas concernée.
+- **Dans un jeu web au clavier, rien n'est progressif.** Une touche est enfoncée ou non : une gâchette à moitié pressée accélère à fond. Un jeu web ne vibre pas non plus dans ce mode. Quand le jeu lit les manettes, mieux vaut la vraie manette.
+- **G PLAY ne sait pas deviner si une page lit les manettes**, car le navigateur ne le dit pas. Il choisit donc le clavier, sauf pour les pages de la liste « Jeux web qui lisent la manette ».
+- **Ni Ctrl ni Alt dans les touches proposées** : Ctrl + W fermerait l'onglet, Alt + flèche quitterait la page.
 
 ## iPhone et iPad
 
@@ -29,4 +33,4 @@ Ces limites viennent de Windows, d'Apple ou du pilote. G PLAY ne les cache pas e
 ## Sécurité
 
 - Les messages ne sont pas chiffrés. Sur un Wi-Fi public, préférez le câble ou le partage de connexion du téléphone.
-- Un téléphone inconnu doit être accepté sur le PC ou scanner le code. Il ne peut envoyer que des commandes de manette, et des mouvements de souris si l'option est active.
+- Un téléphone inconnu doit être accepté sur le PC ou scanner le code. Il ne peut envoyer que des commandes de manette, des mouvements de souris si l'option est active, et les touches de la page « Jeux web », seulement vers un navigateur au premier plan ou un jeu dont vous avez réglé le profil sur « Clavier et souris ».

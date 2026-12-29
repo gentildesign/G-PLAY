@@ -28,17 +28,20 @@ namespace GPlay.Core
         readonly RNGCryptoServiceProvider random = new RNGCryptoServiceProvider();
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly Thread pump;
-        readonly TouchpadMouse mouse;
+        readonly TouchpadMouse mouse; readonly KeyboardMouse keys;
+        readonly GameProfile web = new GameProfile();
         VigemBus bus; string busError; long busTried;
-        volatile GameProfile profile; volatile string program = "";
+        volatile GameProfile profile; volatile string program = "", title = "";
         volatile bool stop; bool fine;
 
         [DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
         [DllImport("winmm.dll")] static extern int timeEndPeriod(int ms);
 
-        public Engine(Settings settings, TouchpadMouse mouse)
+        /// <param name="input">Clavier et souris de Windows, ou null pour ne jamais y toucher.</param>
+        public Engine(Settings settings, InputSender input)
         {
-            Settings = settings; this.mouse = mouse;
+            Settings = settings; web.Name = "Jeux web"; web.Output = "clavier";
+            if (input != null) { mouse = new TouchpadMouse(input); keys = new KeyboardMouse(settings, input); keys.Swapped += SwapKeys; }
             PairCode = Random();
             OpenBus();
             pump = new Thread(Pump); pump.IsBackground = true; pump.Name = "Cadence"; pump.Priority = ThreadPriority.AboveNormal;
@@ -49,6 +52,10 @@ namespace GPlay.Core
         public string DriverError { get { return busError; } }
         public GameProfile Profile { get { return profile; } }
         public string Program { get { return program; } }
+        /// <summary>Titre de la dernière page vue dans un navigateur.</summary>
+        public string Page { get; private set; }
+        /// <summary>Le profil des jeux web, clavier et souris.</summary>
+        public GameProfile Web { get { return web; } }
 
         uint Random() { byte[] b = new byte[4]; uint v; do { random.GetBytes(b); v = BitConverter.ToUInt32(b, 0); } while (v == 0); return v; }
         void RaiseChanged() { Action c = Changed; if (c != null) c(); }
@@ -184,7 +191,7 @@ namespace GPlay.Core
                     do { taken = false; foreach (Session x in sessions.Values) if (x.Slot == slot) { taken = true; slot++; break; } } while (taken);
                     if (slot >= MaxPads) { Reply(link, h.Nonce, Answer.Full, null); return; }
                     uint id; do id = Random(); while (sessions.ContainsKey(id));
-                    s = new Session(id, h.Key, slot); s.LastSeen = Stopwatch.GetTimestamp();
+                    s = new Session(id, h.Key, slot); s.Keys = keys; s.LastSeen = Stopwatch.GetTimestamp();
                     sessions[id] = s; fresh = true;
                 }
             }
@@ -299,6 +306,7 @@ namespace GPlay.Core
             {
                 if (tell && s.Link != null) s.Link.Send(new Writer(Wire.Bye).U32(s.Id).U8((byte)(stop ? 2 : 1)).Done());
                 if (mouse != null) mouse.Release(s.Id);
+                if (keys != null) keys.Release(s.Id);
                 if (s.Pad != null) { s.Pad.Dispose(); s.Pad = null; }
             }
             RaiseChanged();
@@ -318,8 +326,20 @@ namespace GPlay.Core
             if (mouse != null) mouse.Release(s.Id);
         }
 
-        /// <summary>Programme au premier plan, pour choisir le profil du jeu.</summary>
-        public void SetProgram(string name) { if (name == program) return; program = name ?? ""; ChooseProfile(); }
+        /// <summary>Programme au premier plan, pour choisir le profil du jeu. Le titre ne sert que pour un navigateur.</summary>
+        public void SetProgram(string name, string text, IntPtr window)
+        {
+            if (keys != null) keys.Aim(window);
+            if (!Browsers.Has(name)) text = ""; else Page = text;
+            if (name == program && text == title) return;
+            program = name ?? ""; title = text ?? ""; ChooseProfile();
+        }
+
+        void SwapKeys(uint id)
+        {
+            // Hors du fil des messages : l'enregistrement touche au disque
+            ThreadPool.QueueUserWorkItem(delegate { Settings.WebLetters = !Settings.WebLetters; Settings.Save(); Identify(id); RaiseChanged(); });
+        }
 
         /// <summary>À rappeler après toute modification des profils.</summary>
         public void ChooseProfile()
@@ -327,6 +347,10 @@ namespace GPlay.Core
             GameProfile p = null;
             foreach (GameProfile x in Settings.Profiles.ToArray()) if (x.Matches(program)) { p = x; break; }
             if (p == null && !string.IsNullOrEmpty(Settings.ActiveProfile)) foreach (GameProfile x in Settings.Profiles.ToArray()) if (x.Name == Settings.ActiveProfile) p = x;
+            // Un profil fait exprès pour le navigateur passe avant, celui par défaut après
+            bool own = p != null && p.Matches(program);
+            if (!own && keys != null && Settings.WebKeyboard && Browsers.Has(program) && !Browsers.TitleHas(title, Settings.WebPadPages)) p = web;
+            if (keys != null) keys.Rebuild();
             bool same = ReferenceEquals(p, profile);
             profile = p;
             List<Session> all; lock (gate) all = new List<Session>(sessions.Values);
@@ -353,7 +377,8 @@ namespace GPlay.Core
                     lock (s.Sync)
                     {
                         if (s.Pad == null) { live = true; continue; }
-                        if (s.Pending) s.Output(now, profile, false);
+                        if (s.Pending || s.Typing && !keys.Ready) s.Output(now, profile, false);
+                        if (s.Typing) keys.Tick(s.Id, now);
                         if (!s.Lost && now - s.LastSeen > Session.Second / 2) { Drop(s); changed = true; }
                         if (s.Lost && now - s.LastSeen > Session.Second * Settings.KeepSeconds) gone = true;
                         if (s.Player < 0 && s.Pad.Kind == PadKind.Xbox360 && now - s.LastIndexCheck > s.LocatePause)

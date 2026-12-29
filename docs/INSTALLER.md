@@ -39,13 +39,37 @@ Le câble et le Wi-Fi 5 GHz sont les plus rapides. Le Bluetooth convient aux jeu
 
 **Profils par jeu.** Dans G PLAY sur le PC, page « Profils de jeu », associez un programme à une configuration : le téléphone change de disposition quand le jeu démarre.
 
+## Jouer à un jeu web (Chrome, Edge, Firefox)
+
+La plupart des jeux web ne lisent pas les manettes : ils ne connaissent que le clavier et la souris. Quand un navigateur est devant, G PLAY appuie donc sur les touches à votre place. Il n'y a rien à régler.
+
+| Sur le téléphone | Dans le jeu web |
+|---|---|
+| Joystick gauche | Flèches |
+| Croix | Lettres Z Q S D (W A S D) |
+| Joystick droit, pavé tactile | Souris |
+| RT, R3 | Clic gauche |
+| LT | Clic droit |
+| A | Espace |
+| B, X, Y | X, E, F |
+| LB, RB | Maj, R |
+| Menu, View | Entrée, Échap |
+| L3 | Échange flèches et lettres |
+
+- **Rien ne bouge ?** Appuyez une fois sur L3 : le joystick passe des flèches aux lettres. Le téléphone vibre pour confirmer. Cliquez aussi une fois dans le jeu.
+- **Jeu de voiture ?** Page « Jeux web » sur le PC, choisissez « Voiture » : RT accélère, LT freine.
+- **Le jeu lit vraiment la manette** (LIPAPU, GeForce NOW, Xbox Cloud Gaming) ? Ajoutez un mot du titre de la page dans « Jeux web qui lisent la manette ». Il reçoit alors la vraie manette, avec ses joysticks progressifs.
+- **Deux téléphones** jouent sur un même clavier : le premier a les flèches, le second les lettres.
+- La souris reste dans la fenêtre du navigateur, et un clic ne part jamais vers une autre fenêtre.
+- Le bouton « Essayer dans le navigateur » ouvre une page qui montre ce que le navigateur reçoit.
+
 ## Si quelque chose ne va pas
 
 | Ce que vous voyez | Ce qu'il faut faire |
 |---|---|
 | Aucun PC trouvé | Même Wi-Fi des deux côtés ? Pare-feu autorisé (page Diagnostic) ? Certains Wi-Fi d'hôtel ou d'entreprise isolent les appareils : passez par le câble ou le partage de connexion du téléphone. |
 | iPhone : rien ne se passe | Réglages, Confidentialité et sécurité, Réseau local : activez G PLAY. |
-| Connecté, mais le jeu ne réagit pas | Fermez la Game Bar (Win + G). Vérifiez la page Test sur le PC. Dans Steam, désactivez Steam Input pour ce jeu s'il double les commandes. |
+| Connecté, mais le jeu ne réagit pas | Fermez la Game Bar (Win + G) et le menu Démarrer. Si le numéro de joueur affiché est 2 alors que le téléphone est seul, quittez puis rouvrez G PLAY sur le PC. Fermez DS4Windows, qui peut doubler ou cacher la manette. Vérifiez la page Test sur le PC. Dans Steam, désactivez Steam Input pour ce jeu s'il double les commandes. |
 | « Quatre au plus » | Débranchez une autre manette : Windows n'a que quatre places XInput. |
 | Commandes saccadées | Passez en Wi-Fi 5 GHz ou par câble, et coupez l'économie d'énergie du téléphone. |
 

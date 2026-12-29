@@ -46,7 +46,7 @@ namespace GPlay.App
 
         readonly Receiver receiver; readonly Engine engine; readonly Settings settings; readonly Window window; readonly StackPanel page, nav, status; readonly DispatcherTimer timer = new DispatcherTimer();
         Forms.NotifyIcon tray; string tab = "connexion", medium = "wifi", drawn; bool? firewall; bool quitting, told; GameProfile edited; uint shown; PadView view; readonly List<Action> live = new List<Action>(); readonly HashSet<string> announced = new HashSet<string>();
-        static readonly string[,] Tabs = { { "connexion", "Connexion", "\uE8EA" }, { "test", "Test", "\uE7FC" }, { "profils", "Profils de jeu", "\uE8FD" }, { "reglages", "Réglages", "\uE713" }, { "diagnostic", "Diagnostic", "\uE9D9" } };
+        static readonly string[,] Tabs = { { "connexion", "Connexion", "\uE8EA" }, { "test", "Test", "\uE7FC" }, { "web", "Jeux web", "\uE774" }, { "profils", "Profils de jeu", "\uE8FD" }, { "reglages", "Réglages", "\uE713" }, { "diagnostic", "Diagnostic", "\uE9D9" } };
         static string Version { get { Version v = Assembly.GetExecutingAssembly().GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; } }
 
         MainWindow(Receiver r)
@@ -96,18 +96,18 @@ namespace GPlay.App
         /// <summary>Ne reconstruit la page que si son contenu a changé ; sinon met à jour les chiffres.</summary>
         void Refresh()
         {
-            StringBuilder k = new StringBuilder(tab + medium + firewall + engine.DriverReady + receiver.BluetoothOn + receiver.UdpError + receiver.WebError + (receiver.Cable != null ? receiver.Cable.Available + "" + receiver.Cable.Phones : "") + (engine.Profile != null ? engine.Profile.Name : ""));
+            StringBuilder k = new StringBuilder(tab + medium + firewall + engine.DriverReady + receiver.BluetoothOn + receiver.UdpError + receiver.WebError + (receiver.Cable != null ? receiver.Cable.Available + "" + receiver.Cable.Phones : "") + (engine.Profile != null ? engine.Profile.Name : "") + (tab == "web" ? settings.WebLetters + engine.Page : ""));
             foreach (SessionInfo s in engine.Snapshot()) k.Append('|').Append(s.Id).Append(s.Player).Append(s.Lost).Append(s.Hidden).Append(s.Kind).Append(s.Name).Append(s.Medium).Append(s.Layout);
             foreach (WaitingPhone w in engine.Waiting()) k.Append('?').Append(w.Key);
             if (tab == "connexion" || tab == "diagnostic") foreach (LocalAddress a in NetworkMap.Addresses()) k.Append('@').Append(a.Address).Append(a.Medium);
             bool writing = System.Windows.Input.Keyboard.FocusedElement is TextBox && window.IsActive;
-            if (k.ToString() != drawn && !(writing && tab == "profils")) { drawn = k.ToString(); Draw(); } else foreach (Action a in live) a();
+            if (k.ToString() != drawn && !(writing && (tab == "profils" || tab == "web"))) { drawn = k.ToString(); Draw(); } else foreach (Action a in live) a();
         }
 
         void Draw()
         {
             live.Clear(); view = null; page.Children.Clear();
-            switch (tab) { case "test": Test(); break; case "profils": Profiles(); break; case "reglages": Options(); break; case "diagnostic": Diagnostic(); break; default: Connect(); break; }
+            switch (tab) { case "test": Test(); break; case "web": WebGames(); break; case "profils": Profiles(); break; case "reglages": Options(); break; case "diagnostic": Diagnostic(); break; default: Connect(); break; }
             status.Children.Clear(); bool ok = engine.DriverReady && receiver.UdpError == null; Ellipse dot = new Ellipse(); dot.Width = dot.Height = 9; dot.Fill = ok ? Ui.Good : Ui.Bad; int n = engine.Snapshot().Count;
             status.Children.Add(Ui.Line2(dot, Ui.Space(Ui.Say(!ok ? "À vérifier" : n == 0 ? "Prêt" : n + (n > 1 ? " manettes" : " manette"), 13, Ui.Soft), 9, 0)));
             if (engine.Profile != null) status.Children.Add(Ui.Space(Ui.Say(engine.Profile.Name, 12.5, Ui.Soft), 18, 3));
@@ -221,6 +221,50 @@ namespace GPlay.App
             view.Show(p, source);
         }
 
+        // ---------------------------------------------------------------- jeux web
+
+        static readonly string[,] ControlNames = { { "stickUp", "Joystick, en haut" }, { "stickDown", "Joystick, en bas" }, { "stickLeft", "Joystick, à gauche" }, { "stickRight", "Joystick, à droite" }, { "up", "Croix, en haut" }, { "down", "Croix, en bas" }, { "left", "Croix, à gauche" }, { "right", "Croix, à droite" }, { "a", "A / Croix" }, { "b", "B / Rond" }, { "x", "X / Carré" }, { "y", "Y / Triangle" }, { "lb", "LB / L1" }, { "rb", "RB / R1" }, { "lt", "LT / L2" }, { "rt", "RT / R2" }, { "l3", "L3" }, { "r3", "R3" }, { "view", "View / Create" }, { "menu", "Menu / Options" } };
+
+        void WebKeep() { Keep(); drawn = null; Refresh(); }
+        void WebGames()
+        {
+            Title("Jeux web", "La plupart des jeux dans Chrome ne lisent que le clavier et la souris. Le téléphone joue alors à leur place, seulement quand le navigateur est devant.");
+            Add(Ui.Field("Jouer dans le navigateur avec", null, Ui.Chips(new[] { "clavier", "manette" }, new[] { "Clavier et souris", "Manette" }, settings.WebKeyboard ? "clavier" : "manette", delegate(string v) { settings.WebKeyboard = v == "clavier"; WebKeep(); })));
+            if (settings.WebKeyboard)
+            {
+                Add(Ui.Field("Type de jeu", settings.WebStyle == "voiture" ? "RT accélère, LT freine, le joystick tourne." : "RT clique, LT fait un clic droit.", Ui.Chips(new[] { "tous", "voiture" }, new[] { "Tous les jeux", "Voiture" }, settings.WebStyle, delegate(string v) { settings.WebStyle = v; WebKeep(); })));
+                Add(Ui.Field("Joystick gauche", "Si rien ne bouge dans le jeu, changez ici, ou appuyez sur L3 en jouant.", Ui.Chips(new[] { "fleches", "lettres" }, new[] { "Flèches", "Lettres Z Q S D" }, settings.WebLetters ? "lettres" : "fleches", delegate(string v) { settings.WebLetters = v == "lettres"; WebKeep(); })));
+                Add(Ui.Field("Vitesse de la souris", "Le joystick droit déplace la souris.", Ui.Slide(20, 300, 10, settings.MouseSpeed, delegate(double v) { return v + " %"; }, delegate(double v) { settings.MouseSpeed = (int)v; settings.Save(); }, "Vitesse de la souris")));
+                string seen = engine.Page; TextBox words = Box(settings.WebPadPages, 300, delegate(string v) { settings.WebPadPages = v; WebKeep(); });
+                Add(Ui.Field("Jeux web qui lisent la manette", "Un mot du titre de la page suffit. Ceux-là reçoivent la vraie manette.", words));
+                string page = CleanPage(seen); if (page.Length > 0 && !Browsers.TitleHas(seen, settings.WebPadPages)) Add(Ui.Field("Dernière page : " + page, null, Ui.Press("Ajouter à cette liste", delegate { string now = settings.WebPadPages.Trim(' ', ','); settings.WebPadPages = (now.Length > 0 ? now + ", " : "") + page.Replace(',', ' ').Replace(';', ' '); WebKeep(); }, "Plain")));
+            }
+            Add(Ui.Space(Left(Ui.Press("Essayer dans le navigateur", delegate { Open("http://127.0.0.1:" + engine.WebPort + "/essai-web"); }, "Primary")), 0, 14, 0, 6));
+            if (!settings.WebKeyboard) return;
+            Head("Touches"); Grid grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition()); ColumnDefinition gap = new ColumnDefinition(); gap.Width = new GridLength(36); grid.ColumnDefinitions.Add(gap); grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < ControlNames.GetLength(0); i++) { FrameworkElement f = WebKey(ControlNames[i, 0], ControlNames[i, 1]); if (i % 2 == 0) { RowDefinition r = new RowDefinition(); r.Height = GridLength.Auto; grid.RowDefinitions.Add(r); } Grid.SetColumn(f, i % 2 * 2); Grid.SetRow(f, i / 2); grid.Children.Add(f); }
+            Add(grid); if (settings.WebKeys.Count > 0) Add(Ui.Space(Left(Ui.Press("Revenir aux touches d’origine", delegate { settings.WebKeys = new Dictionary<string, string>(); WebKeep(); }, "Plain")), -14, 18));
+        }
+
+        /// <summary>« Jeu - Google Chrome » devient « Jeu ».</summary>
+        static string CleanPage(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return ""; int at = Math.Max(title.LastIndexOf(" - "), title.LastIndexOf(" — ")); string t = (at > 0 ? title.Substring(0, at) : title).Trim();
+            return t.Length > 40 ? t.Substring(0, 40).Trim() : t;
+        }
+
+        FrameworkElement WebKey(string control, string name)
+        {
+            string id = KeyboardMouse.KeyFor(settings, control, settings.WebLetters); bool own = settings.WebKeys.ContainsKey(control); int k = KeyDef.Find(id);
+            Button b = Ui.Menu(id == KeyboardMouse.Swap ? "Flèches ou lettres" : k < 0 ? "Aucune" : KeyDef.All[k].Name, delegate
+            {
+                List<KeyValuePair<string, Action>> l = new List<KeyValuePair<string, Action>>();
+                Action<string, string> add = delegate(string n, string v) { l.Add(new KeyValuePair<string, Action>(n, delegate { Dictionary<string, string> d = new Dictionary<string, string>(settings.WebKeys); if (v == null) d.Remove(control); else d[control] = v; settings.WebKeys = d; WebKeep(); })); };
+                add("D’origine", null); add("Aucune", ""); add("Flèches ou lettres", KeyboardMouse.Swap); foreach (KeyDef d in KeyDef.All) add(d.Name, d.Id); return l;
+            });
+            if (own) b.Foreground = Ui.Amber; FrameworkElement f = Ui.Field(name, null, b); f.Margin = new Thickness(0, 4, 0, 4); return f;
+        }
+
         // ---------------------------------------------------------------- profils
 
         static readonly string[] Names = { "Haut", "Bas", "Gauche", "Droite", "Menu / Options", "View / Create", "L3", "R3", "LB / L1", "RB / R1", "Bouton central", "Pavé tactile", "A / Croix", "B / Rond", "X / Carré", "Y / Triangle" };
@@ -236,7 +280,7 @@ namespace GPlay.App
             if (edited == null) return; GameProfile g = edited;
             TextBox name = Box(g.Name, 240, delegate(string v) { if (v.Trim().Length > 0) { g.Name = v.Trim(); Keep(); drawn = null; } }), programs = Box(g.Programs, 240, delegate(string v) { g.Programs = v; Keep(); });
             Add(Ui.Field("Nom", null, name)); StackPanel pick = Ui.Line2(programs, Ui.Space(Ui.Menu("Ouverts", delegate { return OpenPrograms(g); }), 8, 0)); Add(Ui.Field("Programmes du jeu", "Par exemple FC26.exe. Séparez-les par des virgules.", pick));
-            Add(Ui.Field("Manette vue par le jeu", null, Ui.Chips(new[] { "auto", "xbox", "ds4" }, new[] { "Choix du téléphone", "Xbox 360", "DualShock 4" }, g.Output, delegate(string v) { g.Output = v; Keep(); })));
+            Add(Ui.Field("Manette vue par le jeu", null, Ui.Chips(new[] { "auto", "xbox", "ds4", "clavier" }, new[] { "Choix du téléphone", "Xbox 360", "DualShock 4", "Clavier et souris" }, g.Output, delegate(string v) { g.Output = v; Keep(); })));
             Add(Ui.Field("Vibrations", null, Ui.Slide(0, 200, 10, g.Vibration, delegate(double v) { return v + " %"; }, delegate(double v) { g.Vibration = (int)v; Keep(); }, "Vibrations")));
             Add(Ui.Field("Inverser haut et bas, joystick gauche", null, Ui.Switch(g.InvertLeftY, delegate(bool v) { g.InvertLeftY = v; Keep(); }, "Inverser le joystick gauche"))); Add(Ui.Field("Inverser haut et bas, joystick droit", null, Ui.Switch(g.InvertRightY, delegate(bool v) { g.InvertRightY = v; Keep(); }, "Inverser le joystick droit"))); Add(Ui.Field("Échanger les deux joysticks", null, Ui.Switch(g.SwapSticks, delegate(bool v) { g.SwapSticks = v; Keep(); }, "Échanger les joysticks")));
             Head("Boutons"); Grid grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition()); ColumnDefinition gap = new ColumnDefinition(); gap.Width = new GridLength(36); grid.ColumnDefinitions.Add(gap); grid.ColumnDefinitions.Add(new ColumnDefinition()); int at = 0;

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Essai des jeux web</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0e1013; color: #eceff3; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; gap: 18px; padding: 28px clamp(18px, 4vw, 56px); }
+  h1 { font-size: 25px; font-weight: 600; }
+  p, dt { color: #98a1ae; }
+  canvas { width: 100%; height: 100%; min-height: 260px; background: #171a1f; border-radius: 12px; display: block; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 36px; }
+  dt { font-size: 13px; }
+  dd { font-size: 17px; font-weight: 600; min-height: 1.6em; overflow-wrap: anywhere; }
+  .on { color: #7bd65a; }
+</style>
+<header>
+  <h1>Essai des jeux web</h1>
+  <p>Bougez le joystick gauche : la balle doit bouger. Le joystick droit déplace la souris, A fait sauter la balle.</p>
+</header>
+<canvas></canvas>
+<dl>
+  <div><dt>Touches reçues</dt><dd id="k">Aucune</dd></div>
+  <div><dt>Souris</dt><dd id="m">Immobile</dd></div>
+  <div><dt>Manette vue par ce navigateur</dt><dd id="g">Aucune</dd></div>
+</dl>
+<script>
+  const $ = (id) => document.getElementById(id), c = document.querySelector('canvas'), x = c.getContext('2d'), down = new Map(), ball = { x: 0.5, y: 0.5, jump: 0 };
+  const names = { ArrowUp: 'Flèche haut', ArrowDown: 'Flèche bas', ArrowLeft: 'Flèche gauche', ArrowRight: 'Flèche droite', Space: 'Espace', Enter: 'Entrée', Escape: 'Échap', ShiftLeft: 'Maj' };
+  // Le journal sert aux essais automatiques
+  window.recu = [];
+  addEventListener('keydown', (e) => { recu.push(['bas', e.code, e.keyCode, e.key]); down.set(e.code, names[e.code] ?? e.key.toUpperCase()); if (e.code === 'Space') ball.jump = 1; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keyup', (e) => { recu.push(['haut', e.code, e.keyCode, e.key]); down.delete(e.code); });
+  addEventListener('blur', () => down.clear());
+  let mouse = null, still = 0;
+  addEventListener('mousemove', (e) => { mouse = [e.clientX, e.clientY]; still = 30; recu.push(['souris', e.movementX, e.movementY]); });
+  addEventListener('mousedown', (e) => { recu.push(['clic', e.button]); down.set('clic' + e.button, ['Clic gauche', 'Clic milieu', 'Clic droit'][e.button]); });
+  addEventListener('mouseup', (e) => { recu.push(['relâché', e.button]); down.delete('clic' + e.button); });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  const held = (...k) => k.some((n) => down.has(n)) ? 1 : 0;
+  (function draw() {
+    const w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio, r = 22 * devicePixelRatio;
+    const pad = [...(navigator.getGamepads?.() ?? [])].find(Boolean), a = pad?.axes ?? [0, 0], dead = (v) => Math.abs(v ?? 0) > 0.15 ? v : 0;
+    ball.x += (held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA') + dead(a[0])) * 0.008; ball.y += (held('ArrowDown', 'KeyS') - held('ArrowUp', 'KeyW') + dead(a[1])) * 0.012;
+    ball.x = Math.min(1, Math.max(0, ball.x)); ball.y = Math.min(1, Math.max(0, ball.y)); if (pad?.buttons[0]?.pressed) ball.jump = 1; ball.jump *= 0.92;
+    x.fillStyle = '#7bd65a'; x.beginPath(); x.arc(r + ball.x * (w - 2 * r), r + ball.y * (h - 2 * r), r * (1 + ball.jump * 0.7), 0, 7); x.fill();
+    if (mouse) { const b = c.getBoundingClientRect(); x.strokeStyle = '#ffb020'; x.lineWidth = 2 * devicePixelRatio; x.beginPath(); x.arc((mouse[0] - b.left) * devicePixelRatio, (mouse[1] - b.top) * devicePixelRatio, 12 * devicePixelRatio, 0, 7); x.stroke(); }
+    const say = (id, text, on) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).className = on ? 'on' : ''; };
+    say('k', [...down.values()].join(' + ') || 'Aucune', down.size); say('m', still-- > 0 ? 'Bouge' : 'Immobile', still > 0); say('g', pad ? pad.id.replace(/\s*\(.*/, '') : 'Aucune', pad);
+    requestAnimationFrame(draw);
+  })();
+</script>
+</html>

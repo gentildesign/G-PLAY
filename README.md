@@ -1,6 +1,6 @@
 # G PLAY Controller
 
-Le téléphone devient une vraie manette pour les jeux du PC. Windows voit une manette Xbox 360 ou DualShock 4 branchée, pas un clavier.
+Le téléphone devient une vraie manette pour les jeux du PC. Windows voit une manette Xbox 360 ou DualShock 4 branchée, pas un clavier. Pour les jeux web, qui ignorent souvent les manettes, G PLAY sait aussi jouer au clavier et à la souris.
 
 | Dossier | Contenu |
 |---|---|

@@ -16,8 +16,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Installation de G PLAY Controller")]
 [assembly: AssemblyProduct("G PLAY Controller")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class Installer
 {
@@ -61,7 +61,7 @@ static class Installer
         Link(MenuLink); if (desktop) Link(DeskLink);
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Key))
         {
-            k.SetValue("DisplayName", Name); k.SetValue("DisplayVersion", "1.0.0"); k.SetValue("Publisher", "G PLAY"); k.SetValue("DisplayIcon", Exe); k.SetValue("InstallLocation", Folder);
+            k.SetValue("DisplayName", Name); k.SetValue("DisplayVersion", "1.1.0"); k.SetValue("Publisher", "G PLAY"); k.SetValue("DisplayIcon", Exe); k.SetValue("InstallLocation", Folder);
             k.SetValue("UninstallString", "\"" + Remover + "\" --desinstaller"); k.SetValue("QuietUninstallString", "\"" + Remover + "\" --desinstaller --silencieux"); k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1);
             long size = 0; foreach (string f in Directory.GetFiles(Folder)) size += new FileInfo(f).Length; k.SetValue("EstimatedSize", (int)(size / 1024));
         }

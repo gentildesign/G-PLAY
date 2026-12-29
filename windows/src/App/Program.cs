@@ -18,9 +18,9 @@ namespace GPlay.App
         /// <summary>L'iPhone branché par câble.</summary>
         public readonly IphoneCable Cable;
 
-        public Receiver(Settings settings, IPAddress bind, int udpPort, int webPort, string webFolder, TouchpadMouse mouse, bool watch, int appleService)
+        public Receiver(Settings settings, IPAddress bind, int udpPort, int webPort, string webFolder, InputSender input, bool watch, int appleService)
         {
-            Engine = new Engine(settings, mouse); Engine.UdpPort = udpPort; Engine.WebPort = webPort;
+            Engine = new Engine(settings, input); Engine.UdpPort = udpPort; Engine.WebPort = webPort;
             try { udp = new UdpServer(Engine, bind, udpPort); } catch (SocketException e) { UdpError = "Le port UDP " + udpPort + " est déjà pris (" + e.SocketErrorCode + ")"; }
             try { web = new WebServer(Engine, bind, webPort, webFolder); } catch (SocketException e) { WebError = "Le port TCP " + webPort + " est déjà pris (" + e.SocketErrorCode + ")"; }
             if (settings.Bluetooth) StartBluetooth();
@@ -69,7 +69,7 @@ namespace GPlay.App
                 if (Array.IndexOf(args, "--sans-bluetooth") >= 0) settings.Bluetooth = false;
                 if (Array.IndexOf(args, "--sans-bouton-central") >= 0) settings.GuideButton = false;
                 if (Array.IndexOf(args, "--accepter-tout") >= 0) settings.AcceptAll = true;
-                using (Receiver r = new Receiver(settings, bind, udp, web, pages, Array.IndexOf(args, "--sans-souris") >= 0 ? null : new TouchpadMouse(), !console, int.Parse(Option(args, "--service-apple", "27015"))))
+                using (Receiver r = new Receiver(settings, bind, udp, web, pages, Array.IndexOf(args, "--sans-souris") >= 0 ? null : Array.IndexOf(args, "--frappes-ecrites") >= 0 ? new InputPrinter() : new InputSender(), !console || Array.IndexOf(args, "--suivre") >= 0, int.Parse(Option(args, "--service-apple", "27015"))))
                 {
                     if (!console) return MainWindow.Run(r, args);
                     Console.WriteLine("PRET code=" + r.Engine.PairCode + " pilote=" + r.Engine.DriverReady + " udp=" + (r.UdpError ?? "ok") + " web=" + (r.WebError ?? "ok") + " bluetooth=" + (r.BluetoothOn ? "ok" : r.BluetoothError ?? "coupe"));
@@ -77,6 +77,8 @@ namespace GPlay.App
                     string line;
                     while ((line = Console.ReadLine()) != null && line != "fin")
                     {
+                        // Pour les essais : « programme chrome|Titre de la page »
+                        if (line.StartsWith("programme ")) { string[] p = line.Substring(10).Split('|'); r.Engine.SetProgram(p[0], p.Length > 1 ? p[1] : "", new IntPtr(1)); }
                         if (line == "autoriser") foreach (WaitingPhone w in r.Engine.Waiting()) r.Engine.Allow(w.Key);
                         if (line == "refuser") foreach (WaitingPhone w in r.Engine.Waiting()) r.Engine.Refuse(w.Key);
                     }

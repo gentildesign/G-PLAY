@@ -25,8 +25,9 @@ namespace GPlay.Core
         public string Name { get; set; }
         /// <summary>Noms de programmes séparés par des virgules, par exemple « FC26.exe ».</summary>
         public string Programs { get; set; }
-        /// <summary>auto (choix du téléphone), xbox ou ds4.</summary>
+        /// <summary>auto (choix du téléphone), xbox, ds4, ou clavier : touches et souris à la place d'une manette.</summary>
         public string Output { get; set; }
+        [ScriptIgnore] public bool Keyboard { get { return Output == "clavier"; } }
         public int Vibration { get; set; }
         public bool InvertLeftY { get; set; }
         public bool InvertRightY { get; set; }
@@ -86,6 +87,18 @@ namespace GPlay.Core
         public bool GuideButton { get; set; }
         public bool MinimizeToTray { get; set; }
         public string ActiveProfile { get; set; }
+        /// <summary>Dans un navigateur, le téléphone joue au clavier et à la souris : la plupart des jeux web ne lisent pas les manettes.</summary>
+        public bool WebKeyboard { get; set; }
+        /// <summary>Mots du titre des pages qui, elles, lisent la manette.</summary>
+        public string WebPadPages { get; set; }
+        /// <summary>tous, ou voiture : les gâchettes accélèrent et freinent.</summary>
+        public string WebStyle { get; set; }
+        /// <summary>Joystick gauche sur les lettres (ZQSD) au lieu des flèches.</summary>
+        public bool WebLetters { get; set; }
+        /// <summary>Vitesse de la souris au joystick, en pour cent.</summary>
+        public int MouseSpeed { get; set; }
+        /// <summary>Touches choisies à la main : commande vers touche.</summary>
+        public Dictionary<string, string> WebKeys { get; set; }
         public List<KnownPhone> Phones { get; set; }
         public List<GameProfile> Profiles { get; set; }
 
@@ -96,6 +109,7 @@ namespace GPlay.Core
         public Settings()
         {
             PcId = ""; TouchpadMouse = true; KeepSeconds = 60; Bluetooth = true; GuideButton = true; MinimizeToTray = true; ActiveProfile = "";
+            WebKeyboard = true; WebPadPages = "LIPAPU, GeForce NOW, Cloud Gaming"; WebStyle = "tous"; MouseSpeed = 100; WebKeys = new Dictionary<string, string>();
             Phones = new List<KnownPhone>(); Profiles = new List<GameProfile>();
         }
 
@@ -115,6 +129,8 @@ namespace GPlay.Core
             if (s == null) s = new Settings();
             if (s.Phones == null) s.Phones = new List<KnownPhone>();
             if (s.Profiles == null) s.Profiles = new List<GameProfile>();
+            if (s.WebKeys == null) s.WebKeys = new Dictionary<string, string>();
+            if (s.MouseSpeed < 10) s.MouseSpeed = 100;
             if (s.KeepSeconds < 1) s.KeepSeconds = 60;
             s.path = file;
             if (string.IsNullOrEmpty(s.PcId)) { s.PcId = Guid.NewGuid().ToString("N").Substring(0, 16); s.Save(); }
