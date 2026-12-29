@@ -20,9 +20,13 @@ Le vrai récepteur et le vrai pilote ont servi à tous ces essais. Les commandes
 | Câble de l'iPhone, avec un faux service Apple | Bon |
 | Installateur : installation, mise à jour, retrait, dans un dossier d'essai | Bon |
 
+## Fait par GitHub, sur téléphones simulés
+
+L'APK 1.0.5 a été installé sur deux téléphones Android simulés (Android 12 et Android 14), reliés à un faux PC : ouverture par le lien du PC, liaison dans les deux sens, bouton A, joystick progressif et retour au centre, vibration, plein écran avec encoche, sortie et retour dans l'application. Tout est bon. Sur la version précédente, la connexion avait échoué une fois sur Android 12, sans cause prouvée ; l'application essaie depuis deux chemins réseau.
+
 ## Pas encore fait
 
-- **Applications Android et iPhone : le code est écrit, il n'a jamais été compilé.** Il faut des outils absents de ce PC. Voir [Construire](CONSTRUIRE.md).
+- **Application iPhone : le code est écrit, il n'a jamais été compilé.** Voir [Construire](CONSTRUIRE.md).
 - Un vrai téléphone, par n'importe quel chemin : Wi-Fi, câble ou Bluetooth. Le délai réel dépend surtout de la radio et de l'écran du téléphone.
 - Un vrai jeu.
 - La règle du pare-feu, qui demande l'accord de Windows.
