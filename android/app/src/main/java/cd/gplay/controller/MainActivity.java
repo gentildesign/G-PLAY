@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
             // Les bords servent à jouer : le geste « retour » n'y est pas pris
             if (Build.VERSION.SDK_INT >= 29) v.setSystemGestureExclusionRects(List.of(new Rect(0, 0, r - l, b - t)));
         });
-        setContentView(web); web.loadUrl(HOME);
+        setContentView(web); immersive(); web.loadUrl(HOME);
     }
 
     private WebResourceResponse answer(Uri u, Intent from) {
