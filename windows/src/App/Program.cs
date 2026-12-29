@@ -78,7 +78,7 @@ namespace GPlay.App
                     while ((line = Console.ReadLine()) != null && line != "fin")
                     {
                         // Pour les essais : « programme chrome|Titre de la page »
-                        if (line.StartsWith("programme ")) { string[] p = line.Substring(10).Split('|'); r.Engine.SetProgram(p[0], p.Length > 1 ? p[1] : "", new IntPtr(1)); }
+                        if (line.StartsWith("programme ")) { string[] p = line.Substring(10).Split('|'); r.Engine.SetProgram(p[0], p.Length > 1 ? p[1] : "", new IntPtr(p.Length > 2 ? int.Parse(p[2]) : 1)); }
                         if (line == "autoriser") foreach (WaitingPhone w in r.Engine.Waiting()) r.Engine.Allow(w.Key);
                         if (line == "refuser") foreach (WaitingPhone w in r.Engine.Waiting()) r.Engine.Refuse(w.Key);
                     }

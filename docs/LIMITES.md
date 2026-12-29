@@ -12,6 +12,7 @@ Ces limites viennent de Windows, d'Apple ou du pilote. G PLAY ne les cache pas e
 - **Certains anti-triche refusent les manettes virtuelles.** Ce choix appartient au jeu. G PLAY ne cherche pas à le contourner.
 - **Une fenêtre lancée en administrateur** ne reçoit ni les mouvements de souris du pavé tactile ni les touches du mode clavier, sauf si G PLAY l'est aussi. La manette n'est pas concernée.
 - **Dans un jeu web au clavier, rien n'est progressif.** Une touche est enfoncée ou non : une gâchette à moitié pressée accélère à fond. Un jeu web ne vibre pas non plus dans ce mode. Quand le jeu lit les manettes, mieux vaut la vraie manette.
+- **Chrome cache la manette à une page tant qu'elle n'a pas servi franchement** : un bouton, ou un joystick à plus de la moitié ([règle de Chrome](https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/gamepad_user_gesture.cc)). Quand une page de la liste « Jeux web qui lisent la manette » passe devant, G PLAY renforce donc le premier geste pendant un dixième de seconde. Après un rechargement de la page, ce renfort peut manquer : appuyez alors sur un bouton.
 - **G PLAY ne sait pas deviner si une page lit les manettes**, car le navigateur ne le dit pas. Il choisit donc le clavier, sauf pour les pages de la liste « Jeux web qui lisent la manette ».
 - **Ni Ctrl ni Alt dans les touches proposées** : Ctrl + W fermerait l'onglet, Alt + flèche quitterait la page.
 

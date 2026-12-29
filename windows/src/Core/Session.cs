@@ -41,6 +41,9 @@ namespace GPlay.Core
 
         /// <summary>Clavier et souris de remplacement, et s'ils servent en ce moment.</summary>
         public KeyboardMouse Keys; public bool Typing;
+        /// <summary>Un navigateur vient de passer devant : il cache la manette aux pages tant qu'elle n'a pas bougé franchement.</summary>
+        public bool Asleep; long waking;
+        public bool Waking { get { return waking != 0; } }
 
         readonly ButtonGate gate = new ButtonGate(Second / 50);
         InputMessage last; bool started, resync; uint sequence; ushort edge;
@@ -114,9 +117,24 @@ namespace GPlay.Core
             bool typing = Keys != null && profile != null && profile.Keyboard && !TestMode && !Lost && Keys.Ready;
             if (typing) { Keys.Follow(Id, Slot, ref s); s = new PadState(); } else if (Typing) Keys.Release(Id);
             Typing = typing;
+            if (Asleep && !typing && !TestMode) WakeBrowser(ref s, now); else waking = 0;
             if (!force && hasPrevious && Same(ref s, ref previousOutput)) return;
             VirtualPad pad = Pad;
             if (pad != null && pad.Submit(ref s)) { previousOutput = s; hasPrevious = true; }
+        }
+
+        // Chrome attend un bouton, ou un joystick à plus de la moitié de sa course. Un premier geste doux est donc renforcé un
+        // dixième de seconde, dans la même direction ; ensuite, tout repart exactement comme le doigt.
+        void WakeBrowser(ref PadState s, long now)
+        {
+            const int enough = 16700, touched = 5000, shown = 18400;
+            int left = Math.Max(Math.Abs((int)s.LX), Math.Abs((int)s.LY)), right = Math.Max(Math.Abs((int)s.RX), Math.Abs((int)s.RY));
+            if ((s.Buttons & ~(Buttons.Guide | Buttons.Touchpad)) != 0 || s.LT > 40 || s.RT > 40 || Math.Max(left, right) > enough) { Asleep = false; waking = 0; return; }
+            if (Math.Max(left, right) < touched) { waking = 0; return; }
+            if (waking == 0) waking = now;
+            if (now - waking > Second / 10) { Asleep = false; waking = 0; return; }
+            if (left >= right) { s.LX = (short)(s.LX * shown / left); s.LY = (short)(s.LY * shown / left); }
+            else { s.RX = (short)(s.RX * shown / right); s.RY = (short)(s.RY * shown / right); }
         }
 
         /// <summary>Temps entre deux recherches : court au branchement, puis espacé.</summary>

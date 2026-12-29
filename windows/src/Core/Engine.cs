@@ -191,7 +191,7 @@ namespace GPlay.Core
                     do { taken = false; foreach (Session x in sessions.Values) if (x.Slot == slot) { taken = true; slot++; break; } } while (taken);
                     if (slot >= MaxPads) { Reply(link, h.Nonce, Answer.Full, null); return; }
                     uint id; do id = Random(); while (sessions.ContainsKey(id));
-                    s = new Session(id, h.Key, slot); s.Keys = keys; s.LastSeen = Stopwatch.GetTimestamp();
+                    s = new Session(id, h.Key, slot); s.Keys = keys; s.Asleep = Browsers.Has(program); s.LastSeen = Stopwatch.GetTimestamp();
                     sessions[id] = s; fresh = true;
                 }
             }
@@ -327,12 +327,19 @@ namespace GPlay.Core
         }
 
         /// <summary>Programme au premier plan, pour choisir le profil du jeu. Le titre ne sert que pour un navigateur.</summary>
+        IntPtr front; string page = "";
         public void SetProgram(string name, string text, IntPtr window)
         {
             if (keys != null) keys.Aim(window);
             if (!Browsers.Has(name)) text = ""; else Page = text;
-            if (name == program && text == title) return;
-            program = name ?? ""; title = text ?? ""; ChooseProfile();
+            if (name == program && text == title && window == front) return;
+            // Chaque page doit redécouvrir la manette. Un titre qui compte pendant le jeu, « (3) Jeu », n'est pas une nouvelle page.
+            string words = System.Text.RegularExpressions.Regex.Replace(text ?? "", @"[\d\W]+", " ").Trim();
+            bool fresh = window != front || words != page; page = words;
+            program = name ?? ""; title = text ?? ""; front = window; ChooseProfile();
+            if (!fresh) return;
+            List<Session> all; lock (gate) all = new List<Session>(sessions.Values);
+            foreach (Session s in all) lock (s.Sync) s.Asleep = Browsers.Has(program);
         }
 
         void SwapKeys(uint id)
@@ -377,7 +384,7 @@ namespace GPlay.Core
                     lock (s.Sync)
                     {
                         if (s.Pad == null) { live = true; continue; }
-                        if (s.Pending || s.Typing && !keys.Ready) s.Output(now, profile, false);
+                        if (s.Pending || s.Waking || s.Typing && !keys.Ready) s.Output(now, profile, false);
                         if (s.Typing) keys.Tick(s.Id, now);
                         if (!s.Lost && now - s.LastSeen > Session.Second / 2) { Drop(s); changed = true; }
                         if (s.Lost && now - s.LastSeen > Session.Second * Settings.KeepSeconds) gone = true;
