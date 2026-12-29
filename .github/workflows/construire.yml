@@ -64,6 +64,13 @@ jobs:
       - name: Jouer
         timeout-minutes: 6
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/essai.mjs G-PLAY.apk
+      # Les images ne se téléchargent qu'avec un compte : une petite copie part aussi dans les annotations
+      - name: Aperçu de l'accueil
+        if: always()
+        run: which convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1; node android/essai/apercu.mjs 1-accueil
+      - name: Aperçu de la manette
+        if: always()
+        run: node android/essai/apercu.mjs 3-manette
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "images-android-${{ matrix.api }}", path: android/essai/images, retention-days: 14, if-no-files-found: ignore }
