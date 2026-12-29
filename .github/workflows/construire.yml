@@ -1,0 +1,96 @@
+# Construit l'APK Android et l'application iPhone, puis les joue sur des téléphones simulés reliés à un faux PC.
+name: Construire G PLAY
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'android/**', 'ios/**', '.github/workflows/construire.yml']
+permissions:
+  contents: read
+concurrency: { group: construire, cancel-in-progress: true }
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Construire l'APK
+        env:
+          GPLAY_BUILD: ${{ github.run_number }}
+          KEY: ${{ secrets.GPLAY_KEYSTORE_BASE64 }}
+          GPLAY_KEYSTORE_PASSWORD: ${{ secrets.GPLAY_KEYSTORE_PASSWORD }}
+          GPLAY_KEY_ALIAS: ${{ secrets.GPLAY_KEY_ALIAS }}
+        run: |
+          set -o pipefail
+          if [ -n "$KEY" ]; then export GPLAY_KEYSTORE="$RUNNER_TEMP/cle.p12"; printf %s "$KEY" | tr -d '[:space:]' | base64 -d > "$GPLAY_KEYSTORE"; echo "::notice title=Signature::clé définitive"; else echo "::notice title=Signature::clé provisoire, pour les essais"; fi
+          cd android
+          gradle --no-daemon assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.txt" || { M=$(grep -E "error:|What went wrong|FAILED|^> " -A3 "$RUNNER_TEMP/gradle.txt" | head -40); echo "::error title=Gradle::${M//$'\n'/%0A}"; exit 1; }
+          mkdir -p ../sortie && cp app/build/outputs/apk/release/app-release.apk ../sortie/G-PLAY.apk
+          A=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "::notice title=APK::$(du -k ../sortie/G-PLAY.apk | cut -f1) Ko, $("$A"aapt2 dump badging ../sortie/G-PLAY.apk | grep -E "^package|^uses-permission|Sdk" | tr '\n' ' '), SHA-256 $(sha256sum ../sortie/G-PLAY.apk | cut -c1-64)"
+      - uses: actions/upload-artifact@v4
+        with: { name: G-PLAY-apk, path: sortie/G-PLAY.apk, retention-days: 60, compression-level: 0 }
+
+  essai-android:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      # 31 : le plus ancien dont le navigateur interne d'origine suffit (Chrome 88)
+      matrix: { api: [31, 34] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: G-PLAY-apk }
+      - name: Démarrer un téléphone Android simulé
+        timeout-minutes: 12
+        run: |
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"; sudo chmod 666 /dev/kvm || true
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.api }};google_apis;x86_64"; ADB="$ANDROID_HOME/platform-tools/adb"
+          dire() { M=$( { echo "$1"; tail -n 25 emulateur.txt creation.txt 2>/dev/null; } | tail -c 3000); echo "::error title=Emulateur::${M//$'\n'/%0A}"; exit 1; }
+          (yes || true) | timeout 300 "$T/sdkmanager" --install emulator platform-tools "$I" > creation.txt 2>&1 || dire installation
+          echo no | timeout 60 "$T/avdmanager" create avd -n essai -k "$I" -d pixel_6 --force >> creation.txt 2>&1 || dire création
+          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swangle_indirect -memory 3072 -cores 4 > emulateur.txt 2>&1 < /dev/null &
+          timeout 120 "$ADB" wait-for-device || dire "le téléphone ne répond pas"
+          timeout 300 "$ADB" shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || dire "le téléphone ne finit pas de démarrer"
+      - name: Jouer
+        timeout-minutes: 6
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/essai.mjs G-PLAY.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "images-android-${{ matrix.api }}", path: android/essai/images, retention-days: 14, if-no-files-found: ignore }
+
+  iphone:
+    # Une minute de Mac compte pour dix : à la main, ou avec [iphone] dans le message d'envoi
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[iphone]')
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Compiler pour un vrai iPhone et pour l'iPhone simulé
+        run: |
+          set -o pipefail; cd ios
+          faire() { xcodebuild -project GPlay.xcodeproj -target GPlay -configuration Release -sdk "$1" SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} "${@:2}" build 2>&1 | tee -a "$RUNNER_TEMP/xcode.txt" | grep -E "error:|warning:|BUILD" || true; grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcode.txt" || { M=$(grep -E "error:" "$RUNNER_TEMP/xcode.txt" | sort -u | head -30); echo "::error title=Xcode::${M//$'\n'/%0A}"; exit 1; }; }
+          faire iphoneos; : > "$RUNNER_TEMP/xcode.txt"; faire iphonesimulator ONLY_ACTIVE_ARCH=YES
+          # IPA non signé : à signer avec un compte Apple (Xcode, Sideloadly, AltStore)
+          mkdir -p Payload && cp -R build/Release-iphoneos/GPlay.app Payload/ && zip -qry G-PLAY-non-signe.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: G-PLAY-iphone, path: ios/G-PLAY-non-signe.ipa, retention-days: 60, compression-level: 0 }
+      - name: Jouer sur un iPhone simulé
+        timeout-minutes: 12
+        run: |
+          D=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b
+          node ios/essai/essai.mjs ios/build/Release-iphonesimulator/GPlay.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: images-iphone, path: ios/essai/images, retention-days: 14, if-no-files-found: ignore }

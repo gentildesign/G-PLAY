@@ -1,0 +1,1 @@
+{ "name": "g-play-controller-mobile", "private": true, "type": "module", "scripts": { "test": "node tests/reseau.mjs" } }

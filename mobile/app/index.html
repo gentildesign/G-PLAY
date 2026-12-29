@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="G PLAY">
+<title>G PLAY Controller</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="safe"></div>
+<main id="stage"></main>
+<script>
+// Écrit pour les très vieux navigateurs, qui ne savent pas lire la suite et laisseraient un écran noir
+(function () {
+  var ok = 'replaceChildren' in Element.prototype && window.CSS && CSS.supports && CSS.supports('selector(:is(a))') && CSS.supports('inset', '0');
+  if (ok) return;
+  var app = !!window.GPlayNative, p = document.createElement('p');
+  p.id = 'ancien'; p.style.cssText = 'position:fixed;left:8%;right:8%;top:30%;margin:0;color:#eceff3;font:18px/1.6 sans-serif;text-align:center';
+  p.textContent = app ? 'Une pièce de ce téléphone est trop ancienne pour G PLAY. Ouvrez le Play Store et mettez à jour « Android System WebView » et « Chrome », puis relancez l’application.' : 'Ce navigateur est trop ancien pour G PLAY. Mettez-le à jour, ou ouvrez cette page dans une version récente de Chrome.';
+  document.body.appendChild(p);
+})();
+</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

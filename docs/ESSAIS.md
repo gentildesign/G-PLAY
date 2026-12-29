@@ -1,0 +1,38 @@
+# Essais faits et à faire
+
+État au 29 décembre 2026, version 1.0.0.
+
+## Fait, sur ce PC
+
+Le vrai récepteur et le vrai pilote ont servi à tous ces essais. Les commandes sont relues par XInput, comme le fait un jeu. Le téléphone est simulé : la page de la manette tourne dans Chrome avec un écran tactile.
+
+| Sujet | Résultat |
+|---|---|
+| Toutes les commandes Xbox et PlayStation, une à une et ensemble (5 doigts) | Bon |
+| Manette Xbox 360 et DualShock 4 vues par Windows, vibrations en retour | Bon |
+| Délai de la page jusqu'au jeu, sans la radio | Environ 0,5 ms (mesuré à ± 0,5 ms près) |
+| Pertes de paquets, désordre, coupure, reprise | Aucun appui perdu, tout est relâché à la coupure |
+| Endurance : 50 s, 97 700 états envoyés, 233 branchements en cours de jeu | 397 appuis vus sur 397, mémoire stable (36,5 puis 36,8 Mo) |
+| Quatre joueurs, cinquième prévenu, téléphone remplacé | Bon |
+| Déplacer et agrandir les boutons, calibrage, profils, outil de test, reconnexion | Bon |
+| Écrans de 640 × 360 à 1180 × 820 | Bon |
+| Page en mode application, avec un pont Android ou iPhone simulé | Bon |
+| Câble de l'iPhone, avec un faux service Apple | Bon |
+| Installateur : installation, mise à jour, retrait, dans un dossier d'essai | Bon |
+
+## Pas encore fait
+
+- **Applications Android et iPhone : le code est écrit, il n'a jamais été compilé.** Il faut des outils absents de ce PC. Voir [Construire](CONSTRUIRE.md).
+- Un vrai téléphone, par n'importe quel chemin : Wi-Fi, câble ou Bluetooth. Le délai réel dépend surtout de la radio et de l'écran du téléphone.
+- Un vrai jeu.
+- La règle du pare-feu, qui demande l'accord de Windows.
+- Une partie de plusieurs heures.
+- Windows 10. Les essais ont été faits sous Windows 11.
+
+## Pour essayer avec un vrai téléphone
+
+1. Ouvrir G PLAY sur le PC, autoriser le pare-feu, scanner le code.
+2. Page Test du PC : presser chaque bouton et regarder la manette s'allumer.
+3. Noter le délai et les pertes affichés pour chaque chemin.
+4. Lancer un jeu de course (gâchettes), un jeu d'action (joysticks) et un jeu de combat (appuis rapides).
+5. Éteindre puis rallumer l'écran, et sortir puis revenir dans le Wi-Fi : la manette doit reprendre seule.
