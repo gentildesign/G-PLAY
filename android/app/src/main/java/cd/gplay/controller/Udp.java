@@ -7,6 +7,7 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.os.SystemClock;
 import android.util.Log;
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -28,27 +29,28 @@ import org.json.JSONObject;
  * Messages rapides. Deux prises : une liée au Wi-Fi, une libre.
  * Quand un Wi-Fi n'a pas Internet, Android envoie tout par les données mobiles : la prise liée l'évite.
  * La prise libre sert au partage de connexion (USB, Bluetooth, point d'accès), qu'Android ne présente pas comme un réseau.
+ * Tant que le PC n'a pas répondu, les deux sont essayées ; ensuite, seule celle qui l'entend sert.
  */
 final class Udp {
-    private record Net(String kind, Inet4Address address, InetAddress broadcast, int prefix) {
-        boolean holds(int ip) { int mask = prefix == 0 ? 0 : -1 << (32 - prefix); return (number(address) & mask) == (ip & mask); }
-    }
+    private record Net(String kind, Inet4Address address, InetAddress broadcast, int prefix) {}
 
     private final MainActivity activity;
     private final ConnectivityManager manager;
     private volatile DatagramSocket free, wifi;
     private volatile List<LinkAddress> wifiAddresses = List.of();
-    private volatile String lastText; private volatile InetAddress lastAddress; private volatile boolean lastOnWifi;
+    private static final long FRESH = 1000;   // ms : le PC répond quatre fois par seconde
+    private String lastText; private InetAddress lastAddress;
+    private DatagramSocket good; private String goodFor = ""; private long heard = -FRESH;
     private int scans;
 
     private final ConnectivityManager.NetworkCallback watch = new ConnectivityManager.NetworkCallback() {
         private Network now;
         @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) {
-            wifiAddresses = p.getLinkAddresses(); lastText = null;
+            wifiAddresses = p.getLinkAddresses();
             if (!n.equals(now) || wifi == null) { now = n; DatagramSocket s = socket(); if (s != null) { try { n.bindSocket(s); } catch (IOException e) { Log.w("GPLAY", "Wi-Fi", e); } DatagramSocket old = wifi; wifi = s; listen(s); if (old != null) old.close(); } }
             activity.event("net", networks());
         }
-        @Override public void onLost(Network n) { if (!n.equals(now)) return; now = null; wifiAddresses = List.of(); lastText = null; DatagramSocket old = wifi; wifi = null; if (old != null) old.close(); activity.event("net", networks()); }
+        @Override public void onLost(Network n) { if (!n.equals(now)) return; now = null; wifiAddresses = List.of(); DatagramSocket old = wifi; wifi = null; if (old != null) old.close(); activity.event("net", networks()); }
     };
 
     Udp(MainActivity a) {
@@ -68,17 +70,29 @@ final class Udp {
         Thread t = new Thread(() -> {
             byte[] b = new byte[1500]; DatagramPacket p = new DatagramPacket(b, b.length);
             while (!s.isClosed()) {
-                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4 || b[0] != 'G' || b[1] != 'P') continue; activity.event("udp", p.getAddress().getHostAddress(), p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
+                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4 || b[0] != 'G' || b[1] != 'P') continue; String from = p.getAddress().getHostAddress(); hear(s, from); activity.event("udp", from, p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
                 catch (IOException e) { if (s.isClosed()) return; try { Thread.sleep(50); } catch (InterruptedException i) { return; } }
             }
         }, "UDP"); t.setDaemon(true); t.start();
     }
 
+    private synchronized void hear(DatagramSocket s, String from) {
+        long now = SystemClock.elapsedRealtime(); boolean same = s == good && from.equals(goodFor);
+        if (same || now - heard > FRESH) { good = s; goodFor = from; heard = now; }
+    }
+
+    private synchronized DatagramSocket known(String to) { return good != null && !good.isClosed() && to.equals(goodFor) && SystemClock.elapsedRealtime() - heard < FRESH ? good : null; }
+
+    /** Appelée par la page, toujours sur le même fil. */
     void send(String text, int port, byte[] b) {
-        try {
-            if (!text.equals(lastText)) { InetAddress a = InetAddress.getByName(text); int ip = number(a); boolean on = false; for (LinkAddress l : wifiAddresses) if (l.getAddress() instanceof Inet4Address x && new Net("", x, null, l.getPrefixLength()).holds(ip)) on = true; lastAddress = a; lastOnWifi = on; lastText = text; }
-            push(lastOnWifi, lastAddress, port, b);
-        } catch (IOException e) { Log.v("GPLAY", "envoi", e); }
+        try { if (!text.equals(lastText)) { lastAddress = InetAddress.getByName(text); lastText = text; } } catch (IOException e) { Log.v("GPLAY", "adresse", e); return; }
+        DatagramSocket s = known(text), w = wifi, f = free;
+        if (s != null) { give(s, lastAddress, port, b); return; }
+        give(w, lastAddress, port, b); if (f != w) give(f, lastAddress, port, b);
+    }
+
+    private static void give(DatagramSocket s, InetAddress to, int port, byte[] b) {
+        if (s != null) try { s.send(new DatagramPacket(b, b.length, to, port)); } catch (IOException e) { Log.v("GPLAY", "envoi", e); }
     }
 
     private void push(boolean onWifi, InetAddress to, int port, byte[] b) throws IOException {
