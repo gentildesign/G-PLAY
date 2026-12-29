@@ -14,7 +14,7 @@
 
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Jeu" android:allowBackup="false"
         android:hardwareAccelerated="true" android:appCategory="game">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape" android:resizeableActivity="false"
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <!-- gplay://pc/192.168.1.20/123456 : ouvert depuis la page du PC, relie l'application à ce PC -->

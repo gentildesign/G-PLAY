@@ -13,10 +13,9 @@ adb('shell', 'input', 'tap', String(Math.round(W * 0.25)), String(Math.round(H *
 // 10.0.2.2 est l'ordinateur vu depuis le téléphone simulé
 adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', 'gplay://pc/10.0.2.2/777', ID); check(await until(() => pc.hello, 15000), 'le lien du PC ouvre l’application et la relie'); console.log(pc.hello);
 check(pc.hello?.platform === 1 && pc.hello?.code === 777 && pc.hello?.battery <= 100, 'présentation complète : Android, code et batterie'); check(await until(() => pc.pings > 6, 8000), 'liaison UDP dans les deux sens'); await sleep(1500); shot('3-manette');
-{ // La manette doit remplir tout l'écran, encoche comprise
-  const views = adb('shell', 'dumpsys', 'activity', 'top').split('\n').filter((l) => /DecorView|WebView\{|android:id\/content|LinearLayout\{/.test(l)).map((l) => l.trim()), page = views.filter((l) => l.includes('WebView{')).at(-1) ?? '', b = page.match(/(-?\d+),(-?\d+)-(-?\d+),(-?\d+)/)?.slice(1).map(Number) ?? [];
-  const win = adb('shell', 'dumpsys', 'window', 'windows').split(/\n(?=  Window #)/).find((w) => w.includes(ID + '/')) ?? '', frames = win.split('\n').filter((l) => /[fF]rame|mBounds|etterbox|cutout|Cutout|mGlobalScale|SizeCompat/.test(l)).map((l) => l.trim().slice(0, 330));
-  if (!check(b[0] === 0 && b[1] === 0 && b[2] === W && b[3] === H, `plein écran : page ${b.join(' ')} pour un écran de ${W} sur ${H}`)) console.log(`::notice title=Fenêtre::${[...views, ...frames].join(' // ').slice(0, 3800)}`);
+{ // La manette doit remplir tout l'écran, encoche comprise. On regarde l'image : quand Android réduit une application, il lui cache sa vraie taille
+  const light = (x, y) => execFileSync('convert', [path.join(out, '3-manette.png'), '-crop', `1x1+${Math.round(x)}+${Math.round(y)}`, '-colorspace', 'Gray', '-depth', '8', 'gray:-'])[0], left = light(6, H * 0.5), top = light(W * 0.22, 6);
+  check(left > 22 && top > 30, `plein écran : la coque touche les bords (clarté ${left} à gauche, ${top} en haut)`);
 }
 const button = [W - 108 * density, H / 2 + (14 + 47) * density]; let hit = false;
 // La position exacte dépend des marges de l'écran : on essaie autour du bouton A
