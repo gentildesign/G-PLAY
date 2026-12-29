@@ -2,7 +2,7 @@
 
 ## Sur le PC (Windows 10 ou 11, 64 bits)
 
-1. Lancez `G PLAY Controller - Installation.exe`. L'installation se fait pour votre compte, sans droits d'administrateur.
+1. Lancez le fichier `G PLAY Controller … - Installation.exe` (le numéro de version est dans son nom). L'installation se fait pour votre compte, sans droits d'administrateur.
 2. Windows peut afficher « Windows a protégé votre ordinateur », car le programme n'est pas signé par un certificat payant. Cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
 3. Laissez cochée la case du pare-feu et acceptez la demande de Windows. Sans cette règle, les téléphones ne peuvent pas entrer en Wi-Fi. Elle n'ouvre le PC qu'aux appareils du même réseau.
 4. Si G PLAY signale que le pilote manque, installez **ViGEmBus** depuis sa [page officielle](https://github.com/nefarius/ViGEmBus/releases/latest).
