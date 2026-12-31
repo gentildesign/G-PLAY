@@ -57,16 +57,16 @@ export function calibrate(app) {
 
 /** Chaque commande s'allume quand Windows l'a vraiment reçue. */
 export function test(app) {
-  const s = app.surface, { conn } = app, list = PADS[profile().pad].controls, ok = new Set(), sent = new Set(), ds4 = () => conn.output === 1;
+  const s = app.surface, { conn } = app, answers = conn.live && !conn.isConsole, list = PADS[profile().pad].controls, ok = new Set(), sent = new Set(), ds4 = () => conn.output === 1;
   const count = h('strong'), values = h('pre'), box = h('div.guide-box.slim.hud', count, values, h('button.main', { onclick: () => tool.close() }, 'Terminer')); let state = null, seen = null;
   const confirm = (id) => { if (ok.has(id)) return; ok.add(id); s.nodes[id]?.classList.add('ok'); draw(); };
   const f = (v) => (v / 32767).toFixed(2).replace('-0.00', '0.00').replace('.', ',').padStart(5);
   // Les valeurs sont celles que Windows a reçues, pas celles du téléphone
-  const draw = () => { const v = (conn.live && seen) || state; count.textContent = ok.size === list.length ? 'Tout est bon' : `${ok.size} sur ${list.length}`; values.textContent = v ? `G ${f(v.lx)} ${f(v.ly)}\nD ${f(v.rx)} ${f(v.ry)}` : ''; };
+  const draw = () => { const v = (answers && seen) || state; count.textContent = ok.size === list.length ? 'Tout est bon' : `${ok.size} sur ${list.length}`; values.textContent = v ? `G ${f(v.lx)} ${f(v.ly)}\nD ${f(v.rx)} ${f(v.ry)}` : ''; };
   const check = (v, far) => { for (const c of list) if (c.kind === 'button' ? v.buttons & (1 << BIT[c.bit]) : c.kind === 'dpad' ? v.buttons & 15 : c.kind === 'trigger' ? v[c.id] > 60 : c.kind === 'stick' ? Math.hypot(v[c.id === 'ls' ? 'lx' : 'rx'], v[c.id === 'ls' ? 'ly' : 'ry']) > 20000 : false) far(c.id); };
-  s.watch = (v) => { state = v; check(v, (id) => { sent.add(id); if (!conn.live) confirm(id); }); if (v.f1) { sent.add('touch'); confirm('touch'); } draw(); };
+  s.watch = (v) => { state = v; check(v, (id) => { sent.add(id); if (!answers) confirm(id); }); if (v.f1) { sent.add('touch'); confirm('touch'); } draw(); };
   conn.test = true; conn.tick(); s.root.classList.add('testing'); s.root.append(box);
-  toast(conn.live ? 'Une commande s’allume quand le PC l’a reçue' : 'Aucun PC connecté : seul le téléphone est testé');
+  toast(answers ? 'Une commande s’allume quand le PC l’a reçue' : conn.live ? 'Une console ne confirme pas les commandes : seul le téléphone est testé' : 'Rien n’est connecté : seul le téléphone est testé');
   const tool = later(app, box, () => { conn.test = false; conn.tick(); s.watch = null; s.root.classList.remove('testing'); for (const e of Object.values(s.nodes)) e.classList.remove('ok'); });
   tool.echo = (e) => { seen = e; check(e, (id) => { if (sent.has(id)) confirm(id); }); draw(); }; draw();
 }

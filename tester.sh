@@ -10,6 +10,7 @@ T=mobile/tests
 lancer node $T/reseau.mjs 2 4; wait
 lancer node $T/reseau.mjs 3; lancer node $T/reseau.mjs 1; lancer node $T/cable.mjs; lancer node $T/ecran.mjs 1; lancer node $T/commandes.mjs; lancer node windows/tests/qr.cjs; wait
 lancer node $T/ecran.mjs 2; lancer node $T/ecran.mjs 3; lancer node $T/application.mjs 1; lancer node $T/faux-pc-essai.mjs; wait
+for i in 1 2 3 4 5 6 7 8; do lancer node $T/console.mjs $i; done; lancer node $T/console-calculs.mjs; for i in 1 2 3 4; do lancer node $T/console-ecran.mjs $i; done; wait
 lancer node $T/application.mjs 2; lancer node $T/application.mjs 3; lancer node $T/reseau.mjs 5; wait
 [ "$PLACES" -ge 4 ] && lancer node $T/reseau.mjs 6 || echo "SAUTÉ : quatre joueurs"; wait; lancer node $T/web.mjs; wait; lancer node $T/application.mjs 4; lancer build/essais/EmulationTest.exe emulation; wait
 for f in "$L"/*.txt; do echo "$(basename "$f" .txt) : $(grep -c '  OK' "$f") bons, $(grep -cE '  ECHEC|ARRET|Error' "$f") échecs"; grep -E '  ECHEC|ARRET|Error' "$f" | head -5; done

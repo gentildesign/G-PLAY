@@ -19,8 +19,10 @@ import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -38,19 +40,20 @@ final class Udp {
     private final ConnectivityManager manager;
     private volatile DatagramSocket free, wifi;
     private volatile List<LinkAddress> wifiAddresses = List.of();
+    private volatile Network wifiNetwork;
     private static final long FRESH = 1000;   // ms : le PC répond quatre fois par seconde
     private String lastText; private InetAddress lastAddress;
     private DatagramSocket good; private String goodFor = ""; private long heard = -FRESH;
-    private int scans;
+    private final Map<Integer, Integer> scans = new HashMap<>();
 
     private final ConnectivityManager.NetworkCallback watch = new ConnectivityManager.NetworkCallback() {
         private Network now;
         @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) {
-            wifiAddresses = p.getLinkAddresses();
+            wifiAddresses = p.getLinkAddresses(); wifiNetwork = n;
             if (!n.equals(now) || wifi == null) { now = n; DatagramSocket s = socket(); if (s != null) { try { n.bindSocket(s); } catch (IOException e) { Log.w("GPLAY", "Wi-Fi", e); } DatagramSocket old = wifi; wifi = s; listen(s); if (old != null) old.close(); } }
             activity.event("net", networks());
         }
-        @Override public void onLost(Network n) { if (!n.equals(now)) return; now = null; wifiAddresses = List.of(); DatagramSocket old = wifi; wifi = null; if (old != null) old.close(); activity.event("net", networks()); }
+        @Override public void onLost(Network n) { if (!n.equals(now)) return; now = null; wifiNetwork = null; wifiAddresses = List.of(); DatagramSocket old = wifi; wifi = null; if (old != null) old.close(); activity.event("net", networks()); }
     };
 
     Udp(MainActivity a) {
@@ -70,7 +73,7 @@ final class Udp {
         Thread t = new Thread(() -> {
             byte[] b = new byte[1500]; DatagramPacket p = new DatagramPacket(b, b.length);
             while (!s.isClosed()) {
-                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4 || b[0] != 'G' || b[1] != 'P') continue; String from = p.getAddress().getHostAddress(); hear(s, from); activity.event("udp", from, p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
+                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4) continue; boolean pc = b[0] == 'G' && b[1] == 'P', console = b[0] == 'H' && b[1] == 'T' && b[2] == 'T' && b[3] == 'P'; if (!pc && !console) continue; String from = p.getAddress().getHostAddress(); if (pc) hear(s, from); activity.event("udp", from, p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
                 catch (IOException e) { if (s.isClosed()) return; try { Thread.sleep(50); } catch (InterruptedException i) { return; } }
             }
         }, "UDP"); t.setDaemon(true); t.start();
@@ -101,7 +104,7 @@ final class Udp {
 
     /** Appelle tout le monde ; une fois sur trois, chaque adresse une à une, car certaines box filtrent les appels à tous. */
     void scan(int port, byte[] b) {
-        boolean each = ++scans % 3 == 2;
+        boolean each = scans.merge(port, 1, Integer::sum) % 3 == 2;
         for (Net n : nets()) {
             boolean onWifi = n.kind.equals("wifi");
             try { if (n.broadcast != null) push(onWifi, n.broadcast, port, b); } catch (IOException e) { Log.v("GPLAY", "appel", e); }
@@ -109,6 +112,12 @@ final class Udp {
             int mask = -1 << (32 - n.prefix), base = number(n.address) & mask, me = number(n.address);
             for (int ip = base + 1; ip < (base | ~mask); ip++) if (ip != me) try { push(onWifi, address(ip), port, b); } catch (IOException e) { break; }
         }
+    }
+
+    /** Le Wi-Fi si cette adresse s'y trouve. Sinon null : Android choisit seul le bon chemin vers un câble ou un point d'accès. */
+    Network route(InetAddress to) {
+        if (to instanceof Inet4Address) for (LinkAddress l : wifiAddresses) if (l.getAddress() instanceof Inet4Address a && l.getPrefixLength() > 0 && (number(a) ^ number(to)) >>> (32 - l.getPrefixLength()) == 0) return wifiNetwork;
+        return null;
     }
 
     String networks() {

@@ -26,6 +26,16 @@ export const native = {
   bluetoothList() { call('bluetoothList'); },
   /** Demande l'accès au Bluetooth, au moment où l'on choisit ce chemin. */
   bluetoothAsk() { call('bluetoothAsk'); },
+  /** Prises réseau directes, pour parler à une console. Seule l'application Android en prête. */
+  sockets: !!android?.netOpen,
+  netOpen(id, kind, address, port, quiet) { call('netOpen', id, kind, address, port, quiet); },
+  netSend(id, b) { call('netSend', id, pack(b)); },
+  netClose(id) { call('netClose', id); },
+  /** Numéro public d'un compte PlayStation, rendu par « account ». */
+  account(name) { call('account', name); },
+  browse(host) { call('browse', host); },
+  share(text) { call('share', text); },
+  paste() { call('paste'); },
   quit() { call('quit'); },
   /** iOS peut vider le stockage d'une page : l'application garde une copie des réglages. */
   keep(text) { if (ios) call('keep', text); },

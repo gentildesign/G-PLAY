@@ -1,10 +1,12 @@
 // Assemble l'application : accueil, manette, connexion automatique, écrans.
 import { Connection } from './connection.js';
+import { ConsoleLink } from './console/link.js';
+import { consoles, ROADS } from './consoles.js';
 import { h, icon, wordmark } from './dom.js';
 import { finder, MEDIA } from './finder.js';
 import { PADS } from './layouts.js';
 import { native } from './native.js';
-import { flush, keyBytes, profile, rememberPc, save, store } from './store.js';
+import { flush, keyBytes, newProfile, profile, rememberPc, save, store } from './store.js';
 import { Surface } from './surface.js';
 import { SocketTransport } from './transports.js';
 import { Panel } from './panel.js';
@@ -19,12 +21,15 @@ export const app = { stage, code, pc: null, conn: null, surface: null, panel: nu
 
 const identity = () => { const p = profile(); return { key: keyBytes(), code: app.code, layout: PADS[p.pad].code, output: p.output === 'ds4' ? 1 : 0, platform: { android: 1, ios: 2 }[native.info.platform] ?? 3, name: store.name || native.info.name, setup: p.name }; };
 
-const conn = app.conn = new Connection({
+const events = {
   state(state, detail) {
-    const before = app.status; app.status = state;
-    if (state === 'on') { native.keepAwake(true); native.rumble(0, 0); if (before !== 'on') toast(`Connecté à ${conn.pcName}`, 'ok'); if (app.pc) rememberPc({ ...app.pc, name: conn.pcName }); }
+    const before = app.status, box = conn.isConsole; app.status = state;
+    if (state === 'on') { native.keepAwake(true); native.rumble(0, 0); if (before !== 'on') toast(`Connecté à ${conn.pcName}`, 'ok'); if (!box && app.pc) rememberPc({ ...app.pc, name: conn.pcName }); }
     if (state === 'lost' && before === 'on') toast('Connexion coupée, reprise en cours');
-    if (state === 'ended') { native.keepAwake(false); toast('Déconnecté depuis le PC'); }
+    if (state === 'ended') { native.keepAwake(false); toast(box ? 'La console s’est arrêtée' : 'Déconnecté depuis le PC'); }
+    if (box && (state === 'waking' || state === 'connecting')) native.keepAwake(true);
+    if (state === 'failed') native.keepAwake(false);
+    if (state === 'failed' || state === 'passcode') app.panel.open('connexion');
     hud(); app.panel.refresh(); if (detail?.slow) app.panel.refresh();
   },
   stats() { hud(); },
@@ -42,18 +47,29 @@ const conn = app.conn = new Connection({
   },
   // Toujours coupé après quelques secondes : l'adresse du PC a peut-être changé
   async search() {
+    if (conn.isConsole) { consoles.search.ask(); return; }
     if (!native.app || !app.pc || app.pc.stream || conn.state === 'waiting') return;
     finder.scan(); const twin = finder.list.find((p) => p.pc === app.pc.pc && p.address !== app.pc.address);
     if (twin) connect(twin);
   },
-});
+};
+/** Une seule liaison sert à la fois : celle du PC ou celle de la console. */
+const wire = app.wire = new Connection(events), link = app.link = new ConsoleLink(null, events, (c) => consoles.search.wake(c));
+let conn = app.conn = wire;
+function take(l) { if (conn !== l) { conn.close(); conn = app.conn = l; } store.mode = l.isConsole ? 'console' : 'pc'; save(); }
 
-export function connect(pc) { app.pc = pc; conn.connect(finder.transport(pc), identity()); }
+export function connect(pc) { take(wire); app.pc = pc; conn.connect(finder.transport(pc), identity()); }
 export function disconnect() { app.pc = null; conn.close(); native.rumble(0, 0); native.keepAwake(false); }
-export function reconnect() { if (!native.app) conn.connect(new SocketTransport(location.host), identity()); else if (app.pc) connect(app.pc); }
+/** @param c une console de la liste, déjà associée */
+export function connectConsole(c) {
+  take(link); app.pc = null; if (profile().pad !== 'ps') { const p = store.profiles.find((x) => x.pad === 'ps') ?? newProfile('Console', 'ps'); if (!store.profiles.includes(p)) store.profiles.push(p); use(p.id); }
+  link.connect(consoles.use(c), !c.ready);
+}
+export function reconnect() { if (conn === link) { if (link.console) connectConsole(consoles.list.find((c) => c.id === link.console.id) ?? link.console); return; } if (!native.app) conn.connect(new SocketTransport(location.host), identity()); else if (app.pc) connect(app.pc); }
 
 async function autoConnect() {
   if (conn.transport) return true;
+  if (store.mode === 'console' && native.sockets) { const c = await consoles.automatic(); if (c && !conn.transport) connectConsole(c); return !!c; }
   const a = await finder.automatic(); if (!a) return false;
   app.pc = a.pc; conn.connect(a.transport, identity()); return true;
 }
@@ -72,6 +88,7 @@ export function toast(text, kind = '') {
 }
 
 const LABEL = { off: 'Connecter un PC', connecting: 'Recherche du PC', waiting: 'Autoriser sur le PC', lost: 'Reconnexion', refused: 'Refusé par le PC', full: 'PC complet', nodriver: 'Pilote absent', version: 'Mise à jour requise', ended: 'Connecter un PC' };
+const BOX = { off: 'Connecter la console', ended: 'Connecter la console', connecting: 'Connexion', waking: 'Réveil de la console', passcode: 'Code demandé', lost: 'Reconnexion', failed: 'Console injoignable' };
 const hudNodes = {};
 function buildHud() {
   const n = hudNodes;
@@ -83,8 +100,8 @@ function buildHud() {
 function hud() {
   const n = hudNodes; if (!n.root) return; const on = conn.live;
   n.root.dataset.state = conn.state; n.bars.dataset.q = conn.quality;
-  n.text.textContent = on ? (store.stats ? `${conn.rtt < 10 ? conn.rtt.toFixed(1).replace('.', ',') : Math.round(conn.rtt)} ms` : conn.player < 4 ? 'Joueur ' + (conn.player + 1) : 'Connecté') : LABEL[conn.state];
-  n.link.title = on ? `${conn.pcName}, ${MEDIA[conn.transport?.medium] ?? 'Wi-Fi'}` : '';
+  n.text.textContent = on ? (store.stats ? `${conn.rtt < 10 ? conn.rtt.toFixed(1).replace('.', ',') : Math.round(conn.rtt)} ms` : conn.player < 4 ? 'Joueur ' + (conn.player + 1) : 'Connecté') : (store.mode === 'console' && native.sockets ? BOX : LABEL)[conn.state];
+  n.link.title = on ? `${conn.pcName}, ${(conn.isConsole ? ROADS : MEDIA)[conn.transport?.medium] ?? 'Wi-Fi'}` : '';
   const known = conn.battery <= 100; n.battery.hidden = !known; if (known) { n.level.style.width = conn.battery + '%'; n.battery.dataset.low = conn.battery < 20 && !conn.charging; n.battery.title = conn.battery + ' %'; n.battery.ariaLabel = `Batterie ${conn.battery} %`; }
 }
 
@@ -119,11 +136,13 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => set
 
 app.surface = new Surface(stage, (s) => conn.push(s));
 app.panel = new Panel(app);
-buildHud(); finder.begin(); finder.change = () => app.panel.refresh();
+buildHud(); finder.begin(); consoles.begin(); link.net = consoles.net; finder.change = consoles.change = () => app.panel.refresh();
+consoles.moved = (c) => { if (link.console?.id === c.id) link.console.address = c.address; };
 
-native.on('battery', (level, charging) => { conn.battery = level; conn.charging = charging; hud(); });
-if (native.info.battery != null) { conn.battery = native.info.battery; conn.charging = !!native.info.charging; }
-else navigator.getBattery?.().then((b) => { const f = () => { conn.battery = Math.round(b.level * 100); conn.charging = b.charging; hud(); }; f(); b.onlevelchange = b.onchargingchange = f; });
+const power = (level, charging) => { for (const l of [wire, link]) { l.battery = level; l.charging = !!charging; } hud(); };
+native.on('battery', power);
+if (native.info.battery != null) power(native.info.battery, native.info.charging);
+else navigator.getBattery?.().then((b) => { const f = () => power(Math.round(b.level * 100), b.charging); f(); b.onlevelchange = b.onchargingchange = f; });
 // L'iPhone branché ouvre lui-même la liaison
 native.on('usb-open', () => { if (!conn.live && store.auto && conn.transport?.kind !== 'usb') connect({ pc: 'cable', name: 'PC', medium: 'usb', stream: true }); });
 let back = -9999;
@@ -133,10 +152,12 @@ const follow = (target) => { const [address, c] = target.split('/'); app.code = 
 native.on('open', follow);
 if (!native.app) fetch('application.json').then((r) => r.ok && r.json()).then((o) => { app.apk = !!o?.apk; app.panel.refresh(); }).catch(() => {});
 native.on('safe', fit);
+// Retour dans l'application après une longue absence : la console a fermé la séance, on la rouvre
+document.addEventListener('visibilitychange', () => { if (!document.hidden && conn === link && link.state === 'failed' && ['attente', 'reseau', 'refus'].includes(link.detail?.code)) reconnect(); });
 addEventListener('pagehide', () => { flush(); conn.close(); });
 
 fit();
 if (native.info.open) follow(native.info.open);
 if (store.chosen) { play(); if (store.auto && !app.pc) autoConnect().then((ok) => { if (!ok) app.panel.open('connexion'); }); } else home();
 // Pour les essais automatiques
-window.gplay = { app, store, finder, native };
+window.gplay = { app, store, finder, consoles, native };

@@ -31,6 +31,17 @@ Ces limites viennent de Windows, d'Apple ou du pilote. G PLAY ne les cache pas e
 - **Certaines marques coupent les applications** pour économiser la batterie, surtout quand l'écran s'éteint. G PLAY garde l'écran allumé pendant le jeu.
 - **La force de la vibration** n'est réglable que si le moteur du téléphone le permet.
 
+## Consoles PS4 et PS5 (Android seulement)
+
+- **La liaison passe par la lecture à distance de la console.** Sony ne la prévoit que pour ses applications : une mise à jour de la console peut la bloquer. Le code vient du projet libre [chiaki-ng](https://github.com/streetpea/chiaki-ng).
+- **Pas encore essayé sur une vraie console.** Les essais utilisent une console simulée, qui vérifie chaque signature et chaque commande.
+- **Une seule association, avec un code affiché par la console.** Elle demande aussi le numéro public du compte PlayStation, donc Internet une fois.
+- **Certains jeux et certains menus coupent la lecture à distance.** Le jeu en décide.
+- **La console envoie aussi l'image du jeu.** G PLAY demande la plus petite et la jette ; il reste environ 2 Mbit/s sur le Wi-Fi local. Aucune donnée mobile n'est utilisée.
+- **Manette vue par la console : DualShock 4.** Les gâchettes à résistance et les capteurs de mouvement ne sont pas transmis.
+- **Le câble est un câble réseau** : adaptateur USB-C vers Ethernet, puis « Partage de connexion Ethernet », présent sur beaucoup de téléphones depuis Android 11. Une console n'accepte pas un téléphone par sa prise USB.
+- **Pas d'iPhone pour l'instant** : seule l'application Android a les prises réseau nécessaires.
+
 ## Sécurité
 
 - Les messages ne sont pas chiffrés. Sur un Wi-Fi public, préférez le câble ou le partage de connexion du téléphone.

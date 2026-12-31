@@ -3,7 +3,7 @@ name: Construire G PLAY
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, console]
     paths: ['mobile/**', 'android/**', 'ios/**', '.github/workflows/construire.yml']
 permissions:
   contents: read
@@ -62,7 +62,7 @@ jobs:
           timeout 120 "$ADB" wait-for-device || dire "le téléphone ne répond pas"
           timeout 300 "$ADB" shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || dire "le téléphone ne finit pas de démarrer"
       - name: Jouer
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: |
           which convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
           PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/essai.mjs G-PLAY.apk

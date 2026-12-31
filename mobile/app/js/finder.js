@@ -27,10 +27,11 @@ class Finder {
   }
 
   /** Le réseau du téléphone qui contient cette adresse dit par où passe le PC. */
-  mediumOf(ip) {
+  mediumOf(ip) { const k = this.roadOf(ip); return k === 'usb' || k === 'bluetooth' ? k : 'wifi'; }
+  roadOf(ip) {
     const n = num(ip); let best = null;
     for (const x of this.nets) { const size = 2 ** (32 - x.prefix); if (Math.floor(num(x.address) / size) === Math.floor(n / size) && (!best || x.prefix > best.prefix)) best = x; }
-    return best?.kind === 'usb' || best?.kind === 'bluetooth' ? best.kind : 'wifi';
+    return best?.kind ?? 'wifi';
   }
 
   scan() { if (!native.app) return; native.networks(); if (native.info.bluetooth === 'direct') native.bluetoothList(); native.udpScan(P.UDP_PORT, P.discover(this.nonce = (this.nonce + 1) >>> 0)); }

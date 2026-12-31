@@ -9,7 +9,7 @@ export const newProfile = (name, pad = 'xbox', more = {}) => ({ id: hex(crypto.g
 
 const fresh = () => {
   const p = newProfile('Par défaut');
-  return { key: hex(crypto.getRandomValues(new Uint8Array(16))), chosen: false, profiles: [p], active: p.id, haptic: true, hapticPower: 2, rumble: 100, stats: true, auto: true, pcs: [], last: null, name: '' };
+  return { key: hex(crypto.getRandomValues(new Uint8Array(16))), chosen: false, profiles: [p], active: p.id, haptic: true, hapticPower: 2, rumble: 100, stats: true, auto: true, pcs: [], last: null, name: '', mode: 'pc', consoles: [], last_console: null, account: '', psn: '' };
 };
 
 function load() {

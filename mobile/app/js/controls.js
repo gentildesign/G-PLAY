@@ -12,7 +12,8 @@ export function shape(x, y, o) {
   const raw = Math.hypot(x, y); if (raw < 1e-6) return [0, 0];
   let v = (Math.min(raw, 1) - o.dead) / (1 - o.dead); if (v <= 0) return [0, 0];
   if (o.curve === 'precise') v = v ** 1.7; else if (o.curve === 'rapide') v = v ** 0.65;
-  v = Math.min(1, v * o.sens);
+  // Sous 100 %, le joystick est plus doux au centre mais atteint toujours la pleine course au bord : les menus des jeux l'exigent
+  v = o.sens < 1 ? v * o.sens + (1 - o.sens) * v ** 4 : Math.min(1, v * o.sens);
   return [x / raw * v, y / raw * v];
 }
 

@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     private float fastest() { float best = 0; Display d = getWindowManager().getDefaultDisplay(); for (float r : d.getSupportedRefreshRates()) best = Math.max(best, r); return best; }
 
     private void open(Intent from) {
-        if (web != null) web.destroy();
+        bridge.sockets.closeAll(); if (web != null) web.destroy();
         web = new WebView(this); web.setBackgroundColor(Color.rgb(13, 15, 18)); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setHapticFeedbackEnabled(false); web.setLongClickable(false); web.setOnLongClickListener(v -> true);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false);
         web.addJavascriptInterface(bridge, "GPlayNative");
