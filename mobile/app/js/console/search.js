@@ -16,7 +16,10 @@ export class Search {
   /** @param air { scan(port, octets), send(adresse, port, octets) } */
   constructor(air, change) { this.air = air; this.change = change; this.found = new Map(); }
   receive(from, b) {
-    const m = read(b); if (!m) return; const id = m.id || from, before = this.found.get(id), now = { ...m, id, address: from, seen: performance.now() }; this.found.set(id, now);
+    const m = read(b); if (!m) return; const id = m.id || from, before = this.found.get(id);
+    // Une même console peut répondre à deux adresses. On garde la première tant qu'elle parle : l'autre ne mène pas forcément à la manette
+    if (before && before.address !== from && performance.now() - before.seen < 7000) return;
+    const now = { ...m, id, address: from, seen: performance.now() }; this.found.set(id, now);
     if (!before || before.address !== from || before.ready !== m.ready || before.name !== m.name) this.change(now);
   }
   ask(address = null) { for (const k of KIND) { const b = bytes(`SRCH * HTTP/1.1\ndevice-discovery-protocol-version:${k.version}\n`); if (address) this.air.send(address, k.port, b); else this.air.scan(k.port, b); } }

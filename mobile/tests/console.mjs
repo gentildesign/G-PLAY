@@ -64,6 +64,10 @@ await part(7, 'Particularités : nom absent, essai du réseau exigé', async () 
 });
 
 await part(8, 'Recherche et réveil', async () => {
+  { // La même console répond à deux adresses, comme par le Wi-Fi et par un câble
+    let turns = 0; const s = new Search({ scan() {}, send() {} }, () => turns++), say = (from) => s.receive(from, new TextEncoder().encode('HTTP/1.1 200 Ok\nhost-id:0011AABBCCDD\nhost-type:PS5\nhost-name:Salon\n')); for (let i = 0; i < 4; i++) { say('10.0.2.2'); say('10.0.2.3'); }
+    check(s.list.length === 1 && s.list[0].address === '10.0.2.2' && turns === 1, 'deux adresses pour une console : la première est gardée'); s.found.get('0011aabbccdd').seen -= 8000; say('10.0.2.3'); check(s.list[0].address === '10.0.2.3', 'adresse muette : on passe à l’autre');
+  }
   for (const target of ['ps5_1', 'ps4_9']) {
     const c = await new FakeConsole({ address: place(), target, paired: true, asleep: true, name: 'Chambre' }).start(), u = dgram.createSocket('udp4'), air = { scan: (port, b) => u.send(b, port, c.address), send: (a, port, b) => u.send(b, port, a) }, s = new Search(air, () => {}); u.on('message', (m, r) => s.receive(r.address, new Uint8Array(m))); s.watch(true);
     const f = await until(() => s.list[0], 2000); check(f && f.name === 'Chambre' && !f.ready && f.target === target && f.ps5 === c.t.ps5 && f.address === c.address, `${target} : trouvée en veille`); const l = link({}, (x) => s.wake(x)); l.connect(saved(c), true); check(l.state === 'waking' && await until(() => l.live, 20000), `réveillée puis connectée, ${c.wakes} appel(s)`); s.watch(false); l.rest(); check(await until(() => c.asleep, 1500), 'mise en veille'); u.close(); await c.stop();
