@@ -38,7 +38,7 @@ export class Panel {
 
   /** Couché, le clavier du téléphone couvre plus de la moitié de l'écran : le champ touché monte tout en haut, puis tout revient en place. */
   raise(input) {
-    if (input !== document.activeElement || !input.matches('input[type=text]') || !matchMedia('(pointer: coarse)').matches) return;
+    if (input !== document.activeElement || !input.matches('input[type=text]') || !(native.app || navigator.maxTouchPoints > 0)) return;   // « pointer: coarse » est faux sur les écrans qui acceptent aussi un stylet
     if (!this.page.classList.contains('typing')) { this.before = this.page.scrollTop; this.page.classList.add('typing'); }
     this.page.scrollTop = (input.closest('.manual') ?? input).offsetTop - this.page.offsetTop - 10;
   }
