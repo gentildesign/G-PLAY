@@ -61,11 +61,19 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swangle_indirect -memory 3072 -cores 4 > emulateur.txt 2>&1 < /dev/null &
           timeout 120 "$ADB" wait-for-device || dire "le téléphone ne répond pas"
           timeout 300 "$ADB" shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || dire "le téléphone ne finit pas de démarrer"
+      # [console] dans le message d'envoi : seulement l'essai de la console, deux fois plus court
       - name: Jouer
+        if: ${{ !contains(github.event.head_commit.message, '[console]') }}
         timeout-minutes: 8
         run: |
           which convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
           PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/essai.mjs G-PLAY.apk
+      - name: Jouer sur une console, sans ordinateur
+        if: always()
+        timeout-minutes: 5
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" uninstall cd.gplay.controller > /dev/null || true
+          PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/console.mjs G-PLAY.apk
       # Les images ne se téléchargent qu'avec un compte : une petite copie part aussi dans les annotations
       - name: Aperçu de l'accueil
         if: always()

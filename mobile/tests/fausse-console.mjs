@@ -7,12 +7,12 @@ const cfb = (k, iv, b, back) => { const c = (back ? crypto.createDecipheriv : cr
 const same = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 
 export class FakeConsole {
-  constructor(o = {}) { Object.assign(this, { address: '127.0.0.1', target: 'ps5_1', pin: 12345678, account: 'AQIDBAUGBwg=', name: 'PS5 du salon', key: '1a2b3c4d', passcode: null, showing: true, enabled: true, asleep: false, busy: 0, loss: 0, early: false, silentName: false, needRehearsal: false, version: null, ...o }); this.secret = crypto.randomBytes(16); this.log = []; this.presses = []; this.axes = null; this.touch = null; this.state = {}; this.paired = !!o.paired; this.sessions = 0; this.wakes = 0; this.beats = 0; this.traffic = 0; this.badSigns = 0; this.dropped = 0; this.applied = -1; this.axesSeen = -1; }
+  constructor(o = {}) { Object.assign(this, { address: '127.0.0.1', target: 'ps5_1', pin: 12345678, account: 'AQIDBAUGBwg=', name: 'PS5 du salon', key: '1a2b3c4d', passcode: null, showing: true, enabled: true, asleep: false, busy: 0, loss: 0, early: false, silentName: false, needRehearsal: false, version: null, ...o }); this.secret = crypto.randomBytes(16); this.log = []; this.heard = []; this.presses = []; this.axes = null; this.touch = null; this.state = {}; this.paired = !!o.paired; this.sessions = 0; this.wakes = 0; this.beats = 0; this.traffic = 0; this.badSigns = 0; this.dropped = 0; this.applied = -1; this.axesSeen = -1; }
   get t() { return TARGET[this.target]; }
   lose() { if (Math.random() < this.loss) { this.dropped++; return true; } return false; }
 
   async start() {
-    const bind = (port, f) => new Promise((ok, no) => { const s = dgram.createSocket('udp4'); s.on('error', no); s.on('message', (m, r) => f(m, r, s)); s.bind(port, this.address, () => ok(s)); });
+    const bind = (port, f) => new Promise((ok, no) => { const s = dgram.createSocket('udp4'); s.on('error', no); s.on('message', (m, r) => { if (this.heard.filter((x) => x.startsWith(port + " ")).length < 10) this.heard.push(`${port} ${r.address}:${r.port} ${m.subarray(0, 6).toString('hex')} ${m.length}`); f(m, r, s); }); s.bind(port, this.address, () => ok(s)); });
     this.udp = [await bind(this.t.ps5 ? 9302 : 987, (m, r, s) => this.found(m.toString(), r, s)), await bind(9295, (m, r, s) => { if (this.showing && m.toString() === (this.t.ps5 ? 'SRC3\0' : 'SRC2\0')) s.send(this.t.ps5 ? 'RES3' : 'RES2', r.port, r.address); }), await bind(9296, (m, r, s) => this.stream(m, r, s)), await bind(9297, (m, r, s) => this.rehearse(m, r, s))];
     this.sockets = new Set(); this.tcp = net.createServer((s) => { this.sockets.add(s); s.on('close', () => this.sockets.delete(s)); s.on('error', () => {}); this.talk(s); }); if (this.enabled && !this.asleep) await this.listen(); return this;
   }
