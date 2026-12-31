@@ -12,7 +12,7 @@ export const isCable = (kind) => kind === 'usb' || kind === 'ethernet';
 const wait = (name, ms) => new Promise((ok) => { const end = (v) => { clearTimeout(t); off(); ok(v); }, off = native.on(name, end), t = setTimeout(() => end(null), ms); });
 
 class Consoles {
-  constructor() { this.change = () => {}; this.moved = () => {}; this.manual = new Set(); this.search = new Search({ scan: (port, b) => native.udpScan(port, b), send: (a, port, b) => native.udpSend(a, port, b) }, (c) => { this.moved(c); this.change(); }); }
+  constructor() { this.change = () => {}; this.moved = () => {}; this.manual = new Set(); this.search = new Search({ scan: (port, b) => native.udpScan(port, b), send: (a, port, b) => native.udpSend(a, port, b) }, (c) => { this.moved(c); this.change(); }, (id, a) => this.manual.has(a) || this.known(id)?.address === a); }
   begin() { this.net = new Sockets(native); native.on('udp', (from, port, b) => { if (b[0] === 72) this.search.receive(from, b); }); }
 
   watch(on) { if (on === !!this.on) return; this.on = on; this.search.watch(on, () => { native.networks(); return [...this.manual, ...store.consoles.map((c) => c.address)]; }); }

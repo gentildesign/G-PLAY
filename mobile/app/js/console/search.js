@@ -13,12 +13,15 @@ export function read(b) {
 }
 
 export class Search {
-  /** @param air { scan(port, octets), send(adresse, port, octets) } */
-  constructor(air, change) { this.air = air; this.change = change; this.found = new Map(); }
+  /**
+   * @param air { scan(port, octets), send(adresse, port, octets) }
+   * @param sure (id, adresse) → vrai pour une adresse tapée à la main ou qui a déjà marché
+   */
+  constructor(air, change, sure = () => false) { this.air = air; this.change = change; this.sure = sure; this.found = new Map(); }
   receive(from, b) {
     const m = read(b); if (!m) return; const id = m.id || from, before = this.found.get(id);
-    // Une même console peut répondre à deux adresses. On garde la première tant qu'elle parle : l'autre ne mène pas forcément à la manette
-    if (before && before.address !== from && performance.now() - before.seen < 7000) return;
+    // Une même console peut répondre à deux adresses, et l'autre ne mène pas forcément à la manette : une adresse sûre d'abord, sinon la première tant qu'elle parle
+    if (before && before.address !== from && performance.now() - before.seen < 7000 && (this.sure(id, before.address) || !this.sure(id, from))) return;
     const now = { ...m, id, address: from, seen: performance.now() }; this.found.set(id, now);
     if (!before || before.address !== from || before.ready !== m.ready || before.name !== m.name) this.change(now);
   }
