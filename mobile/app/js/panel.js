@@ -31,6 +31,9 @@ export class Panel {
     this.isOpen = true; this.app.surface.enabled = false; this.app.surface.controls.release();
     this.root = h('section.sheet', { role: 'dialog', ariaLabel: 'Réglages' }, this.nav = h('nav'), this.page = h('div.page'), h('button.round.shut', { onclick: () => this.close(), ariaLabel: 'Fermer' }, icon('close')));
     this.page.addEventListener('focusin', (e) => { clearTimeout(this.low); setTimeout(() => this.raise(e.target), 80); }); this.page.addEventListener('focusout', () => { clearTimeout(this.low); this.low = setTimeout(() => this.lower(), 600); });
+    // Redessiner sous un doigt ferait perdre son toucher : ce que le réseau apprend attend qu'il se lève
+    this.finger = -Infinity; this.late = false; this.root.addEventListener('pointerdown', () => { this.finger = performance.now(); }, true);
+    for (const k of ['pointerup', 'pointercancel']) this.root.addEventListener(k, () => setTimeout(() => { this.finger = -Infinity; if (this.late) { this.late = false; this.refresh(); } }, 100), true);
     this.app.stage.append(this.root); this.draw();
   }
 
@@ -45,7 +48,7 @@ export class Panel {
   lower() { if (!this.page.classList.contains('typing') || document.activeElement?.matches?.('input[type=text]')) return; this.page.classList.remove('typing'); this.page.scrollTop = this.before; }
 
   /** Redessine si c'est utile, sans couper une saisie en cours. */
-  refresh() { if (this.isOpen && this.tab === 'connexion' && !this.page.contains(document.activeElement?.closest?.('input'))) this.draw(); }
+  refresh() { if (performance.now() - this.finger < 1500) { this.late = true; return; } if (this.isOpen && this.tab === 'connexion' && !this.page.contains(document.activeElement?.closest?.('input'))) this.draw(); }
 
   draw() {
     const search = this.tab === 'connexion'; finder.watch(search && !this.onBox); consoles.watch(search && this.onBox);

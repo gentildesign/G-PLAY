@@ -55,4 +55,10 @@ await part(5, 'Le téléphone se fige six secondes', async () => {
   const c = await new FakeConsole({ address: place(), paired: true }).start(), p = await app(c, { saved: paired(c) }), { page } = p; check(await p.live(), 'connectée'); const n = c.sessions;
   await page.evaluate(() => { const end = performance.now() + 6000; while (performance.now() < end); }); await sleep(2500); check(c.sessions === n && await p.live(1000), 'la liaison tient : aucune fausse coupure'); await p.quit(); await c.stop();
 });
+await part(6, 'Une nouvelle du réseau arrive pendant que le doigt appuie', async () => {
+  const c = await new FakeConsole({ address: place(), paired: true }).start(), p = await app(c, { saved: paired(c, { auto: false }) }), { page } = p; await page.tap('.hud .round'); await page.click('.sheet nav button >> nth=0'); await sleep(400);
+  const on = () => page.textContent('.which .on'), first = await on(), other = page.locator('.which button:not(.on)'), b = await other.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.evaluate(() => gplay.app.panel.refresh()); await sleep(60); await page.mouse.up(); await sleep(300); check(await on() !== first, `le toucher compte : de « ${first} » à « ${await on()} »`);
+  const mark = () => page.evaluate(() => { document.querySelector('.which').marked = true; }), kept = () => page.evaluate(() => !!document.querySelector('.which').marked); await mark(); await page.evaluate(() => gplay.app.panel.refresh()); check(!(await kept()), 'doigt levé : l’écran se met de nouveau à jour'); await p.quit(); await c.stop();
+});
 web.close(); finish();
