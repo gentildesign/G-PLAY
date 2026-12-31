@@ -69,8 +69,9 @@ export function reconnect() { if (conn === link) { if (link.console) connectCons
 
 async function autoConnect() {
   if (conn.transport) return true;
-  if (store.mode === 'console' && native.sockets) { const c = await consoles.automatic(); if (c && !conn.transport) connectConsole(c); return !!c; }
-  const a = await finder.automatic(); if (!a) return false;
+  if (store.mode === 'console' && native.sockets) { const c = await consoles.automatic(); if (conn.transport) return true; if (c) connectConsole(c); return !!c; }
+  // Un lien du PC ou un toucher a pu connecter pendant la recherche : l'écran ne doit pas s'ouvrir par-dessus
+  const a = await finder.automatic(); if (conn.transport) return true; if (!a) return false;
   app.pc = a.pc; conn.connect(a.transport, identity()); return true;
 }
 
