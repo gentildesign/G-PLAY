@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -45,6 +46,7 @@ final class Udp {
     private String lastText; private InetAddress lastAddress;
     private DatagramSocket good; private String goodFor = ""; private long heard = -FRESH;
     private final Map<Integer, Integer> scans = new HashMap<>();
+    private final Map<String, Long> byWifi = new ConcurrentHashMap<>(), byDefault = new ConcurrentHashMap<>();   // dernière réponse de chaque console, selon le chemin
 
     private final ConnectivityManager.NetworkCallback watch = new ConnectivityManager.NetworkCallback() {
         private Network now;
@@ -73,7 +75,7 @@ final class Udp {
         Thread t = new Thread(() -> {
             byte[] b = new byte[1500]; DatagramPacket p = new DatagramPacket(b, b.length);
             while (!s.isClosed()) {
-                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4) continue; boolean pc = b[0] == 'G' && b[1] == 'P', console = b[0] == 'H' && b[1] == 'T' && b[2] == 'T' && b[3] == 'P'; if (!pc && !console) continue; String from = p.getAddress().getHostAddress(); if (pc) hear(s, from); activity.event("udp", from, p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
+                try { p.setLength(b.length); s.receive(p); if (p.getLength() < 4) continue; boolean pc = b[0] == 'G' && b[1] == 'P', console = b[0] == 'H' && b[1] == 'T' && b[2] == 'T' && b[3] == 'P'; if (!pc && !console) continue; String from = p.getAddress().getHostAddress(); if (pc) hear(s, from); else (s == wifi ? byWifi : byDefault).put(from, SystemClock.elapsedRealtime()); activity.event("udp", from, p.getPort(), java.util.Arrays.copyOf(b, p.getLength())); }
                 catch (IOException e) { if (s.isClosed()) return; try { Thread.sleep(50); } catch (InterruptedException i) { return; } }
             }
         }, "UDP"); t.setDaemon(true); t.start();
@@ -95,7 +97,7 @@ final class Udp {
     }
 
     private static void give(DatagramSocket s, InetAddress to, int port, byte[] b) {
-        if (s != null) try { s.send(new DatagramPacket(b, b.length, to, port)); } catch (IOException e) { Log.v("GPLAY", "envoi", e); }
+        if (s != null) try { s.send(new DatagramPacket(b, b.length, to, port)); } catch (IOException e) { Log.v("GPLAY", "envoi vers le port " + port + " : " + e.getMessage()); }
     }
 
     private void push(boolean onWifi, InetAddress to, int port, byte[] b) throws IOException {
@@ -114,8 +116,10 @@ final class Udp {
         }
     }
 
-    /** Le Wi-Fi si cette adresse s'y trouve. Sinon null : Android choisit seul le bon chemin vers un câble ou un point d'accès. */
+    /** Le chemin par lequel cette console vient de répondre. Sans réponse récente, le Wi-Fi si l'adresse s'y trouve ; null laisse Android choisir, vers un câble ou un point d'accès. */
     Network route(InetAddress to) {
+        long w = byWifi.getOrDefault(to.getHostAddress(), 0L), d = byDefault.getOrDefault(to.getHostAddress(), 0L), last = Math.max(w, d);
+        if (last > 0 && SystemClock.elapsedRealtime() - last < 60000) return d - w > 7000 ? null : wifiNetwork;
         if (to instanceof Inet4Address) for (LinkAddress l : wifiAddresses) if (l.getAddress() instanceof Inet4Address a && l.getPrefixLength() > 0 && (number(a) ^ number(to)) >>> (32 - l.getPrefixLength()) == 0) return wifiNetwork;
         return null;
     }

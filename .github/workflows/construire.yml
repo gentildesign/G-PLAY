@@ -79,7 +79,7 @@ jobs:
       # Les images ne se téléchargent qu'avec un compte : une petite copie part aussi dans les annotations
       - name: Aperçu de l'accueil
         if: always()
-        run: node android/essai/apercu.mjs 1-accueil || node android/essai/apercu.mjs 2-choix || true
+        run: node android/essai/apercu.mjs 1-accueil || node android/essai/apercu.mjs 6-code || true
       - name: Aperçu de la manette
         if: always()
         run: node android/essai/apercu.mjs 3-manette || node android/essai/apercu.mjs 6-compte || true

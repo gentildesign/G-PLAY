@@ -30,10 +30,19 @@ export class Panel {
     this.tab = tab; if (this.isOpen) { this.draw(); return; }
     this.isOpen = true; this.app.surface.enabled = false; this.app.surface.controls.release();
     this.root = h('section.sheet', { role: 'dialog', ariaLabel: 'Réglages' }, this.nav = h('nav'), this.page = h('div.page'), h('button.round.shut', { onclick: () => this.close(), ariaLabel: 'Fermer' }, icon('close')));
+    this.page.addEventListener('focusin', (e) => { clearTimeout(this.low); setTimeout(() => this.raise(e.target), 80); }); this.page.addEventListener('focusout', () => { clearTimeout(this.low); this.low = setTimeout(() => this.lower(), 600); });
     this.app.stage.append(this.root); this.draw();
   }
 
   close() { if (!this.isOpen) return; this.isOpen = false; this.side = null; finder.watch(false); consoles.watch(false); this.app.surface.enabled = true; const r = this.root; r.classList.add('out'); setTimeout(() => r.remove(), 200); refreshQuiet(this.app); }
+
+  /** Couché, le clavier du téléphone couvre plus de la moitié de l'écran : le champ touché monte tout en haut, puis tout revient en place. */
+  raise(input) {
+    if (input !== document.activeElement || !input.matches('input[type=text]') || !matchMedia('(pointer: coarse)').matches) return;
+    if (!this.page.classList.contains('typing')) { this.before = this.page.scrollTop; this.page.classList.add('typing'); }
+    this.page.scrollTop = (input.closest('.manual') ?? input).offsetTop - this.page.offsetTop - 10;
+  }
+  lower() { if (!this.page.classList.contains('typing') || document.activeElement?.matches?.('input[type=text]')) return; this.page.classList.remove('typing'); this.page.scrollTop = this.before; }
 
   /** Redessine si c'est utile, sans couper une saisie en cours. */
   refresh() { if (this.isOpen && this.tab === 'connexion' && !this.page.contains(document.activeElement?.closest?.('input'))) this.draw(); }
@@ -41,7 +50,7 @@ export class Panel {
   draw() {
     const search = this.tab === 'connexion'; finder.watch(search && !this.onBox); consoles.watch(search && this.onBox);
     this.nav.replaceChildren(...Object.entries(TABS).map(([k, [name, i]]) => h('button' + (k === this.tab ? '.on' : ''), { onclick: () => { this.tab = k; this.draw(); this.page.scrollTop = 0; } }, icon(i), name)));
-    const top = this.page.scrollTop; this.page.replaceChildren(...[this[this.tab]()].flat(3).filter((x) => x != null && x !== false)); this.page.scrollTop = top;
+    const top = this.page.scrollTop; this.page.replaceChildren(...[this[this.tab]()].flat(3).filter((x) => x != null && x !== false)); this.page.scrollTop = top; this.lower();
   }
 
   // ------------------------------------------------------------ connexion
