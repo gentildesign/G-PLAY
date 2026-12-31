@@ -28,7 +28,7 @@ export function request(target, nonce, account, pin) {
 function knock(net, address, ps5) {
   return new Promise((ok, no) => {
     const u = net.udp(address, PORT), call = () => u.send(bytes(ps5 ? 'SRC3\0' : 'SRC2\0')), again = setInterval(call, 700), end = (f, v) => { clearInterval(again); clearTimeout(stop); u.close(); f(v); }, stop = setTimeout(() => end(no, new ConsoleError('ecran')), 4000);
-    u.ondata = (b) => { if (text(b.subarray(0, 4)) === (ps5 ? 'RES3' : 'RES2')) end(ok); }; call();
+    u.ondata = (b) => { if (text(b.subarray(0, 4)) === (ps5 ? 'RES3' : 'RES2')) end(ok); }; u.onclose = (why) => end(no, new ConsoleError(why ?? 'reseau')); call();
   });
 }
 

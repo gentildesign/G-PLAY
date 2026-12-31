@@ -16,6 +16,7 @@ const WHY = {
 };
 const PAIR = {
   ecran: (c) => ['La console n’attend pas d’appareil. Ouvrez ', path(c.ps5), ', « Associer un appareil », et gardez cet écran affiché.'], code: () => 'Code refusé. Vérifiez les huit chiffres : la console en donne un nouveau à chaque ouverture.',
+  reseau: () => 'Console injoignable. Vérifiez qu’elle est allumée et sur le même réseau que le téléphone.', attente: () => 'Console injoignable. Vérifiez qu’elle est allumée et sur le même réseau que le téléphone.',
   compte: () => 'Ce compte n’est pas celui de la console. Changez-le ci-dessus.', refus: () => 'La console refuse. Activez d’abord la lecture à distance dans ses paramètres.',
 };
 /** Deux touchers pour ce qui ne se rattrape pas d'un geste. */

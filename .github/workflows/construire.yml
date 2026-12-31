@@ -71,16 +71,18 @@ jobs:
       - name: Jouer sur une console, sans ordinateur
         if: always()
         timeout-minutes: 5
+        env: { APRES_PC: "${{ matrix.api == 34 && '1' || '' }}" }
         run: |
+          which convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
           "$ANDROID_HOME/platform-tools/adb" uninstall cd.gplay.controller > /dev/null || true
           PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/console.mjs G-PLAY.apk
       # Les images ne se téléchargent qu'avec un compte : une petite copie part aussi dans les annotations
       - name: Aperçu de l'accueil
         if: always()
-        run: node android/essai/apercu.mjs 1-accueil
+        run: node android/essai/apercu.mjs 1-accueil || node android/essai/apercu.mjs 2-choix || true
       - name: Aperçu de la manette
         if: always()
-        run: node android/essai/apercu.mjs 3-manette
+        run: node android/essai/apercu.mjs 3-manette || node android/essai/apercu.mjs 4-onglet-1 || true
       - name: Aperçu de la recherche de console
         if: always()
         run: node android/essai/apercu.mjs 5-console || true
