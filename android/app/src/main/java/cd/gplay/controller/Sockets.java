@@ -47,7 +47,7 @@ final class Sockets {
         DatagramSocket s; InetAddress to;
         try {
             to = InetAddress.getByName(address); s = new DatagramSocket(); s.setTrafficClass(0xB8); s.setReceiveBufferSize(1 << 19);
-            Network n = routes.route(to); if (n != null) n.bindSocket(s); s.connect(to, port); Log.v("GPLAY", "prise " + id + " udp " + port + (n != null ? " par le Wi-Fi" : " par défaut"));
+            Network n = routes.route(to); if (n != null) n.bindSocket(s); s.connect(to, port); Log.v("GPLAY", "prise " + id + " udp " + address + ":" + port + (n != null ? " par le Wi-Fi" : " par défaut"));
         } catch (IOException e) { Log.v("GPLAY", "console", e); activity.event("net-close", id, "reseau"); return; }
         open.put(id, s); activity.event("net-open", id);
         run("Console UDP", () -> {
