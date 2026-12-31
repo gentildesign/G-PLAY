@@ -18,3 +18,17 @@ export function finish() {
   const log = adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /E\/AndroidRuntime|FATAL|chromium.*(Uncaught|Error)|[EW]\/GPLAY/.test(l)); check(!log.length, 'aucun plantage ni erreur ' + log.slice(0, 12).join(' | '));
   console.log(score.bad ? `${score.bad} ECHEC(S)` : 'TOUT EST BON'); process.exit(score.bad ? 1 : 0);
 }
+/** Lit la page de l'application par le port de mise au point, que ce téléphone simulé laisse ouvert. Un vrai téléphone le garde fermé. */
+export async function openPage(density) {
+  const pid = (await go('pidof', ID)).trim(); adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid); let list = []; await until(async () => (list = await fetch('http://127.0.0.1:9333/json').then((r) => r.json()).catch(() => [])).length, 15000);
+  const t = list.find((x) => x.type === 'page'); if (!t) throw new Error('page fermée à la mise au point'); const ws = new WebSocket(t.webSocketDebuggerUrl), waiting = new Map(); let id = 0; await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('page injoignable')); });
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+  const run = async (f, ...a) => { const n = ++id, m = await new Promise((ok) => { waiting.set(n, ok); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(${f})(...${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true } })); }), x = m.result?.exceptionDetails; if (x || m.error) throw new Error(x?.exception?.description ?? m.error.message); return m.result.result.value; };
+  const says = (t, ms = 8000) => until(() => run((t) => document.body.innerText.includes(t), t), ms), text = () => run(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 700));
+  const at = async (q, t = '') => { const p = await run((q, t) => { const r = [...document.querySelectorAll(q)].find((e) => e.innerText.includes(t) || !t)?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, q, t); if (!p) throw new Error(`absent de l’écran : ${q} ${t}`); return [p.x * density, p.y * density]; };
+  /** Un vrai doigt, là où se trouve vraiment le bouton. */
+  const touch = async (q, t, ms = 60) => { const [x, y] = await at(q, t); await swipe(x, y, x, y, ms); await sleep(500); };
+  /** Tape au clavier du téléphone. Un téléphone simulé perd parfois des chiffres : on relit, et on retape au besoin. */
+  const fill = async (q, t, photo) => { for (let n = 0; n < 4; n++) { await touch(q); if (!(await until(() => run((q) => document.activeElement === document.querySelector(q), q), 3000))) continue; if (photo && !n) { await sleep(1500); shot(photo); } await go('input', 'keyevent', '123', ...Array(22).fill('67')); for (const part of t.match(/.{1,4}/g)) await go('input', 'text', part); if (await until(() => run((q, t) => document.querySelector(q)?.value === t, q, t), 4000)) { await go('input', 'keyevent', '66'); return true; } } return false; };
+  return { run, says, text, at, touch, fill, close: () => ws.close() };
+}

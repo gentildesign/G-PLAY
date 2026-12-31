@@ -82,13 +82,13 @@ jobs:
         run: node android/essai/apercu.mjs 1-accueil || node android/essai/apercu.mjs 2-choix || true
       - name: Aperçu de la manette
         if: always()
-        run: node android/essai/apercu.mjs 3-manette || node android/essai/apercu.mjs 4-onglet-1 || true
+        run: node android/essai/apercu.mjs 3-manette || node android/essai/apercu.mjs 6-compte || true
       - name: Aperçu de la recherche de console
         if: always()
         run: node android/essai/apercu.mjs 5-console || true
       - name: Aperçu de la console connectée
         if: always()
-        run: node android/essai/apercu.mjs 7-console || true
+        run: node android/essai/apercu.mjs 7-console || node android/essai/apercu.mjs 9-arret || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "images-android-${{ matrix.api }}", path: android/essai/images, retention-days: 14, if-no-files-found: ignore }

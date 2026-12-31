@@ -1,25 +1,29 @@
 // Joue l'APK sur un téléphone Android simulé, seul face à une fausse PS5, sans PC : node console.mjs application.apk
-import { FakeConsole } from '../../mobile/tests/fausse-console.mjs'; import { FakePc } from '../../mobile/tests/faux-pc.mjs'; import { ID, adb, begin, check, finish, go, shot, sleep, swipe, until } from './gestes.mjs';
-const box = await new FakeConsole({ name: 'PS5 simulee' }).start(), { W, H, density } = await begin(process.argv[2]);
-// Positions en points, mesurées dans la page et bonnes avec ou sans encoche à gauche. Android ne décrit pas toujours une page web, un toucher marche partout
-const tap = async (x, y, wait = 1200) => { await go('input', 'tap', String(Math.round(x * density)), String(Math.round(y * density))); await sleep(wait); }, type = async (t) => { await go('input', 'keyevent', '123', ...Array(22).fill('67')); for (const part of t.match(/.{1,4}/g)) { await go('input', 'text', part); await sleep(500); } await sleep(1500); await go('input', 'keyevent', '66'); await sleep(2000); }, w = W / density, h = H / density;
-await tap(w * 0.25, h / 2, 3500); shot('2-choix');
+import { FakeConsole } from '../../mobile/tests/fausse-console.mjs'; import { FakePc } from '../../mobile/tests/faux-pc.mjs'; import { ID, adb, begin, check, finish, go, openPage, shot, sleep, swipe, until } from './gestes.mjs';
+const box = await new FakeConsole({ name: 'PS5 simulee' }).start(), { density } = await begin(process.argv[2]), page = await openPage(density);
+/** Ce que le téléphone et la console ont noté chacun de leur côté. */
+const traces = async () => console.log(`== écran\n${await page.text()}\n== côté console\n${box.heard.join('\n') || 'rien'}\n== côté téléphone\n${(await go('logcat', '-d', '-v', 'time', '-s', 'GPLAY:V').catch(String)).split('\n').slice(-60).join('\n')}`);
+process.on('uncaughtException', async (e) => { console.log(`::error title=Essai Android::${e.message}`); shot('9-arret'); await traces().catch(() => {}); process.exit(1); });
+
+await page.touch('.side.xbox'); shot('2-choix');
 // Comme un joueur qui utilisait son PC, passe par l'accueil du téléphone, puis veut sa console
 if (process.env.APRES_PC) {
   const pc = new FakePc(); await pc.udp(); await go('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', 'gplay://pc/10.0.2.2/777', ID); check(await until(() => pc.pings > 6, 20000), 'd’abord relié au PC');
-  await go('input', 'keyevent', 'KEYCODE_HOME'); await sleep(1200); await go('am', 'start', '-W', '-n', `${ID}/.MainActivity`); const p = pc.pings; check(await until(() => pc.pings > p + 4, 12000), 'retour dans l’application'); pc.quiet(); await sleep(6000); await tap(w / 2 + 18, h - 32);
+  await go('input', 'keyevent', 'KEYCODE_HOME'); await sleep(1200); await go('am', 'start', '-W', '-n', `${ID}/.MainActivity`); const p = pc.pings; check(await until(() => pc.pings > p + 4, 12000), 'retour dans l’application'); pc.quiet(); await sleep(6000);
 }
-// Le téléphone cherche dès que l'onglet s'ouvre : tant que la console n'est pas appelée, l'onglet n'est pas ouvert
-const called = () => box.heard.some((x) => x.startsWith('9302 '));
-for (let n = 1; n < 5; n++) { await tap(110, 33); await tap(405, 39); if (await until(called, 5000)) break; shot('4-onglet-' + n); await tap(w / 2 + 18, h - 32); }
-check(called(), 'onglet Console ouvert, le téléphone cherche'); await sleep(4000); shot('5-console'); await tap(504, 235);
-// Un téléphone simulé perd parfois des chiffres : on efface et on retape, comme quelqu'un qui se corrige
-for (let n = 1; n < 4 && !box.paired; n++) { await tap(300, 207); await type('578437695752307201'); if (n === 1) shot('6-compte'); await tap(290, 224); await type('12345678'); await until(() => box.paired, 5000); console.log('::notice title=Association::essai ' + n + (box.paired ? ', associé' : ', pas encore')); }
-// Ce que le téléphone et la console ont noté chacun de leur côté
-const traces = async (when) => { const run = (...a) => go(...a).catch((e) => 'échec ' + (e.stderr ?? e)); console.log(`== ${when}, côté console\n${box.heard.join('\n') || 'rien'}\n== côté téléphone\n${(await run('logcat', '-d', '-v', 'time', '-s', 'GPLAY:V')).split('\n').slice(-70).join('\n')}`); };
-await traces('association'); if (!box.paired) { console.log('== port 9295 appelé sans l’application : ' + await go("printf 'SRC3\\0' | timeout 4 nc -u 10.0.2.2 9295; ip -4 -o addr").catch(String)); console.log(box.heard.slice(-3).join('\n')); }
-check(await until(() => box.paired, 8000), 'console trouvée par le téléphone, puis associée'); check(await until(() => box.sessions > 0 && box.axes, 12000), 'séance ouverte, joysticks reçus'); await sleep(2500); shot('7-console'); check(box.badSigns === 0 && box.beats > 0, `liaison stable : ${box.beats} nouvelles, ${box.badSigns} signature fausse`);
-await go('input', 'keyevent', '4'); await sleep(900); let ok = false; for (const [dx, dy] of [[0, 0], [0, 18], [0, -18], [-24, 0], [24, 0], [-40, 0]]) { if (ok) break; const x = (w - 127 + dx) * density, y = (h / 2 + 64 + dy) * density; await swipe(x, y, x, y, 250); ok = await until(() => box.presses.includes('8088ff'), 1200); }
-check(ok, 'un doigt sur croix : la console reçoit croix'); check(await until(() => !box.state[0x88], 2000), 'doigt levé : croix relâchée'); if (!box.sessions) finish(); box.rumble(255, 100); await sleep(500); check(adb('shell', 'dumpsys', 'vibrator_manager').includes(ID), 'la console fait vibrer le téléphone'); box.rumble(0, 0); await sleep(300); shot('8-console-jeu');
-console.log(`::notice title=Console::${JSON.stringify({ trouvée: box.log.length > 0, associée: box.paired, séances: box.sessions, nouvelles: box.beats, trafic: box.traffic, appuis: box.presses.length, axes: box.axes, journal: box.log.slice(0, 6) })}`.slice(0, 1800));
-await box.stop(); finish();
+if (!(await page.run(() => !!document.querySelector('.sheet')))) { await page.touch('.hud .round'); await sleep(500); }
+await page.touch('.sheet nav button', 'Connexion'); await page.touch('.which button', 'Console'); const since = Date.now();
+check(await page.says('PS5 simulee', 20000), `console trouvée en ${((Date.now() - since) / 1000).toFixed(1)} s`); shot('5-console');
+await page.touch('.pcs button', 'PS5 simulee'); check(await page.says('Votre compte'), 'elle demande le compte'); check(await page.fill('.manual input', '578437695752307201', '6-compte'), 'numéro de compte tapé'); check(await page.says('Associer PS5'), 'elle demande le code');
+check(await page.fill('.pin', '12345678', '6-code'), 'code tapé'); if (!check(await until(() => box.paired, 12000), 'téléphone associé à la console')) { await traces(); finish(); }
+if (!check(await until(() => box.sessions > 0 && box.axes, 20000), 'séance ouverte, joysticks reçus')) { await traces(); finish(); }
+check(await page.says('aller-retour'), 'l’écran montre la console connectée'); shot('7-console'); await go('input', 'keyevent', '4'); await sleep(900); shot('8-console-jeu');
+
+const press = async (what) => { box.presses.length = 0; await page.touch('[data-id=south]', '', 250); check(await until(() => box.presses.includes('8088ff'), 3000), `un doigt sur croix : la console reçoit croix${what}`); check(await until(() => !box.state[0x88], 3000), `doigt levé : croix relâchée${what}`); };
+await press('');
+{ const [x, y] = await page.at('[data-id=ls]'); let far = 0; const watch = setInterval(() => { far = Math.max(far, box.axes.lx); }, 20); await swipe(x, y, x + 90 * density, y, 1500); await sleep(800); clearInterval(watch); check(far > 30000 && Math.abs(box.axes.lx) < 300, `joystick : jusqu’à ${far}, puis ${box.axes.lx} au centre`); }
+box.rumble(255, 100); await sleep(500); check(adb('shell', 'dumpsys', 'vibrator_manager').includes(ID), 'la console fait vibrer le téléphone'); box.rumble(0, 0);
+{ const n = box.sessions, b = box.beats; await sleep(12000); check(box.sessions === n && box.beats > b && !box.badSigns, `douze secondes sans coupure : ${box.beats - b} nouvelles, ${box.badSigns} signature fausse`); }
+// Un appel, un message : on quitte l'application, puis on y revient
+await go('input', 'keyevent', 'KEYCODE_HOME'); await sleep(4000); await go('am', 'start', '-W', '-n', `${ID}/.MainActivity`); await sleep(12000); await press(' après un retour dans l’application'); shot('8-retour');
+await traces(); console.log(`::notice title=Console::${JSON.stringify({ séances: box.sessions, nouvelles: box.beats, trafic: box.traffic, axes: box.axes, journal: box.log.slice(0, 5) })}`.slice(0, 1500)); page.close(); await box.stop(); finish();
