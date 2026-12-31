@@ -8,7 +8,7 @@ import { open } from './session.js';
 import { farewell, heartbeat, openStream } from './stream.js';
 
 const same = (a, b) => a === b || (a && b && a.id === b.id && a.x === b.x && a.y === b.y), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const SILENCE = 4500, STUBBORN = 60000;   // ms sans un mot de la console ; durée des essais de reprise
+const SILENCE = 4500, ABSENCE = 15000, STUBBORN = 60000;   // ms sans un mot de la console ; ms d'application endormie après lesquelles elle a sûrement raccroché ; durée des essais de reprise
 /** Ces refus ne passent pas tout seuls : inutile d'insister. */
 const FINAL = new Set(['oubliee', 'compte', 'version', 'prise']);
 
@@ -46,8 +46,9 @@ export class ConsoleLink {
     if (!here()) { session.close(); return; } this.session = session; if (session.target !== c.target) c.target = session.target;
     const stream = await openStream(this.net, c.address, session, { log: say, closed: (why) => lost(why), beat: (d) => { this.jitter = this.rtt ? this.jitter * 0.8 + Math.abs(d - this.rtt) * 0.2 : 0; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; this.on.stats?.(); }, data: (kind, b) => this.receive(kind, b) });
     if (!here()) { farewell(stream); stream.close(); session.close(); return; }
-    this.stream = stream; this.sender = new PadSender(stream, TARGET[session.target].ps5); this.large = this.small = 0; this.color = [0, 0, 0]; let n = 0;
-    this.beat = setInterval(() => { stream.traffic(); if (++n % 5 === 0) heartbeat(stream); if (performance.now() - stream.heard > SILENCE) lost('silence'); }, 200);
+    this.stream = stream; this.sender = new PadSender(stream, TARGET[session.target].ps5); this.large = this.small = 0; this.color = [0, 0, 0]; let n = 0, heard = stream.heard, mute = 0;
+    // Un téléphone figé un instant n'a rien pu entendre : seul compte le silence pendant que l'application tourne
+    this.beat = setInterval(() => { stream.traffic(); if (++n % 5 === 0) heartbeat(stream); if (stream.heard !== heard) { heard = stream.heard; mute = 0; } else mute += 200; if (mute > SILENCE || (mute > 400 && performance.now() - heard > ABSENCE)) lost('silence'); }, 200);
     this.set('on'); this.sender.push(this.pad);
   }
 

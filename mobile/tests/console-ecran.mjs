@@ -51,4 +51,8 @@ await part(4, 'Petit écran, aucun réseau, pannes', async () => {
   const c = await new FakeConsole({ address: place(), paired: true }).start(), p = await app(c, { saved: paired(c, { auto: false }), view: { width: 640, height: 320 } }); await p.page.tap('.hud .round'); await p.page.click('.sheet nav button >> nth=0'); await p.says('Allumée'); await p.shot('12-petit'); check(!(await p.wide()), 'petit écran : rien ne déborde ' + await p.wide()); c.paired = false; await p.page.click('.pcs button'); check(await p.says('Association à refaire', 6000), 'association perdue : expliquée'); await p.shot('13-refaire');
   for (const i of [1, 2, 3, 4, 5]) { await p.page.click('.sheet nav button >> nth=' + i); const w = await p.wide(); if (w) check(false, 'onglet ' + i + ' ' + w); } check((await p.page.textContent('.page')).includes('Développé par Gentil Design'), 'signature et licence dans les outils'); await p.shot('14-outils'); check(!p.errors.length, 'aucune erreur ' + p.errors); await p.quit(); await c.stop();
 });
+await part(5, 'Le téléphone se fige six secondes', async () => {
+  const c = await new FakeConsole({ address: place(), paired: true }).start(), p = await app(c, { saved: paired(c) }), { page } = p; check(await p.live(), 'connectée'); const n = c.sessions;
+  await page.evaluate(() => { const end = performance.now() + 6000; while (performance.now() < end); }); await sleep(2500); check(c.sessions === n && await p.live(1000), 'la liaison tient : aucune fausse coupure'); await p.quit(); await c.stop();
+});
 web.close(); finish();

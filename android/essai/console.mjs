@@ -2,7 +2,7 @@
 import { FakeConsole } from '../../mobile/tests/fausse-console.mjs'; import { FakePc } from '../../mobile/tests/faux-pc.mjs'; import { ID, adb, begin, check, finish, go, openPage, shot, sleep, swipe, until } from './gestes.mjs';
 const box = await new FakeConsole({ name: 'PS5 simulee' }).start(), { density } = await begin(process.argv[2]), page = await openPage(density);
 /** Ce que le téléphone et la console ont noté chacun de leur côté. */
-const traces = async () => console.log(`== écran\n${await page.text()}\n== côté console\n${box.heard.join('\n') || 'rien'}\n== côté téléphone\n${(await go('logcat', '-d', '-v', 'time', '-s', 'GPLAY:V').catch(String)).split('\n').slice(-60).join('\n')}`);
+const traces = async () => console.log(`== écran\n${await page.text().catch(String)}\n== journal\n${await page.run(() => gplay.app.link.journal.join('\n')).catch(String)}\n== côté console\n${box.heard.join('\n') || 'rien'}\n== côté téléphone\n${(await go('logcat', '-d', '-v', 'time', '-s', 'GPLAY:V').catch(String)).split('\n').slice(-60).join('\n')}`);
 process.on('uncaughtException', async (e) => { console.log(`::error title=Essai Android::${e.message}`); shot('9-arret'); await traces().catch(() => {}); process.exit(1); });
 
 await page.touch('.side.xbox'); shot('2-choix');
@@ -19,7 +19,7 @@ if (!check(await page.fill('.way .manual input', '10.0.2.2') && await page.says(
 await page.touch('.pcs button', 'PS5 simulee'); check(await page.says('Votre compte'), 'elle demande le compte'); check(await page.fill('.manual input', '578437695752307201', '6-compte'), 'numéro de compte tapé'); check(await page.says('Associer PS5'), 'elle demande le code');
 check(await page.fill('.pin', '12345678', '6-code'), 'code tapé'); if (!check(await until(() => box.paired, 12000), 'téléphone associé à la console')) { await traces(); finish(); }
 if (!check(await until(() => box.sessions > 0 && box.axes, 20000), 'séance ouverte, joysticks reçus')) { await traces(); finish(); }
-check(await page.says('aller-retour'), 'l’écran montre la console connectée'); shot('7-console'); await go('input', 'keyevent', '4'); await sleep(900); shot('8-console-jeu');
+check(await page.says('aller-retour'), 'l’écran montre la console connectée'); shot('7-console'); await go('input', 'keyevent', '4'); await sleep(900); shot('8-console-jeu'); if (!check(box.sessions === 1, 'une seule liaison, sans coupure')) await traces();
 
 const press = async (what) => { box.presses.length = 0; await page.touch('[data-id=south]', '', 250); check(await until(() => box.presses.includes('8088ff'), 3000), `un doigt sur croix : la console reçoit croix${what}`); check(await until(() => !box.state[0x88], 3000), `doigt levé : croix relâchée${what}`); };
 await press('');
