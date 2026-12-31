@@ -17,7 +17,10 @@ check(await page.says('PS5 simulee', 20000), `console trouvée en ${((Date.now()
 // Le réseau du téléphone simulé étiquette mal les réponses à un appel général (10.0.2.3 au lieu de 10.0.2.2) : on donne l'adresse à la main
 if (!check(await page.fill('.way .manual input', '10.0.2.2') && await page.says('Question envoyée', 4000), 'adresse de la console tapée à la main')) await traces(); await sleep(2500);
 await page.touch('.pcs button', 'PS5 simulee'); check(await page.says('Votre compte'), 'elle demande le compte'); check(await page.fill('.manual input', '578437695752307201', '6-compte'), 'numéro de compte tapé'); check(await page.says('Associer PS5'), 'elle demande le code');
+// Ici, le réseau avale les deux premiers appels (60 octets chacun) : l'association doit réussir quand même, au deuxième essai
+const cut = !process.env.APRES_PC && await go('su', '0', 'iptables', '-I', 'OUTPUT', '-p', 'tcp', '--dport', '9295', '-m', 'quota', '--quota', '120', '-j', 'DROP').then(() => true, (e) => { console.log(`::notice title=Réseau::coupure impossible à simuler ${String(e.stderr ?? e).slice(0, 200)}`); return false; });
 check(await page.fill('.pin', '12345678', '6-code'), 'code tapé'); if (!check(await until(() => box.paired, 12000), 'téléphone associé à la console')) { await traces(); finish(); }
+if (cut) check((await go('logcat', '-d', '-s', 'GPLAY:V')).includes('nouvel essai'), 'associé malgré deux appels perdus');
 if (!check(await until(() => box.sessions > 0 && box.axes, 20000), 'séance ouverte, joysticks reçus')) { await traces(); finish(); }
 check(await page.says('aller-retour'), 'l’écran montre la console connectée'); shot('7-console'); await go('input', 'keyevent', '4'); await sleep(900); shot('8-console-jeu'); if (!check(box.sessions === 1, 'une seule liaison, sans coupure')) await traces();
 

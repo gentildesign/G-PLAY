@@ -137,7 +137,7 @@ addEventListener('resize', fit); addEventListener('orientationchange', () => set
 
 app.surface = new Surface(stage, (s) => conn.push(s));
 app.panel = new Panel(app);
-buildHud(); finder.begin(); consoles.begin(); link.net = consoles.net; finder.change = consoles.change = () => app.panel.refresh();
+buildHud(); finder.begin(); consoles.begin(); link.net = consoles.net; consoles.net.onnote = (t) => link.log(t); finder.change = consoles.change = () => app.panel.refresh();
 consoles.moved = (c) => { if (link.console?.id === c.id) link.console.address = c.address; };
 
 const power = (level, charging) => { for (const l of [wire, link]) { l.battery = level; l.charging = !!charging; } hud(); };

@@ -124,6 +124,9 @@ final class Udp {
         return null;
     }
 
+    /** L'autre chemin, quand le premier ne mène nulle part. */
+    Network other(Network tried) { return tried == null ? wifiNetwork : null; }
+
     String networks() {
         JSONArray a = new JSONArray();
         try { for (Net n : nets()) a.put(new JSONObject().put("kind", n.kind).put("address", n.address.getHostAddress()).put("prefix", n.prefix)); } catch (JSONException e) { Log.w("GPLAY", e); }

@@ -13,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -28,19 +29,30 @@ final class Sockets {
     Sockets(MainActivity a, Udp u) { activity = a; routes = u; }
 
     void tcp(int id, String address, int port) {
-        Socket s = new Socket(); open.put(id, s);
+        Socket first = new Socket(); open.put(id, first);
         run("Console TCP", () -> {
-            String why = "fin";
+            String why = "fin"; Socket s = first;
             try {
-                InetAddress to = InetAddress.getByName(address); Network n = routes.route(to); if (n != null) n.bindSocket(s);
-                s.setTcpNoDelay(true); s.connect(new InetSocketAddress(to, port), 5000); activity.event("net-open", id);
+                InetAddress to = InetAddress.getByName(address); Network n = routes.route(to);
+                try { join(s, n, to, port, 2000); }
+                catch (IOException e) {
+                    // Rien n'est encore parti : on retente aussitôt, par l'autre chemin s'il existe. Une console qui refuse, elle, a bien répondu
+                    if (refused(e)) throw e; Socket again = new Socket(); if (!open.replace(id, s, again)) { shut(again); throw e; }
+                    note("nouvel essai après " + e); shut(s); s = again; join(s, routes.other(n), to, port, 2700);
+                }
+                activity.event("net-open", id);
                 InputStream in = s.getInputStream(); byte[] b = new byte[4096]; for (int k; (k = in.read(b)) >= 0; ) activity.event("net-data", id, Arrays.copyOf(b, k));
             } catch (SocketTimeoutException e) { why = "attente"; }
-            catch (ConnectException e) { String m = String.valueOf(e.getMessage()); why = m.contains("REFUSED") || m.contains("refused") ? "refus" : "attente"; }
-            catch (IOException e) { why = "reseau"; }
+            catch (ConnectException e) { why = refused(e) ? "refus" : "attente"; note(String.valueOf(e)); }
+            catch (IOException e) { why = "reseau"; if (open.containsKey(id)) note(String.valueOf(e)); }
             end(id, s, why);
         });
     }
+
+    /** Va aussi dans le journal que l'on peut partager : sur une vraie console, c'est la seule trace. */
+    private void note(String t) { Log.v("GPLAY", t); activity.event("net-note", t); }
+    private static void join(Socket s, Network n, InetAddress to, int port, int patience) throws IOException { if (n != null) n.bindSocket(s); s.setTcpNoDelay(true); s.connect(new InetSocketAddress(to, port), patience); }
+    private static boolean refused(IOException e) { return String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT).contains("refused"); }
 
     /** @param quiet jette l'image et le son du jeu, que la télévision montre déjà : la page n'a pas à les traiter */
     void udp(int id, String address, int port, boolean quiet) {
