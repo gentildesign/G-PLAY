@@ -7,13 +7,15 @@ export class FakePc {
   constructor(name = 'FAUX PC') { this.name = name; this.session = randomInt(1, 2 ** 31); this.hello = null; this.states = []; this.pings = 0; this.bye = false; this.reply = null; }
   /** Reçoit un message et répond par la même voie. */
   take(m, reply) {
-    if (m.length < 4 || m[0] !== 0x47 || m[1] !== 0x50) return; this.reply = reply;
+    if (this.mute || m.length < 4 || m[0] !== 0x47 || m[1] !== 0x50) return; this.reply = reply;
     if (m[3] === T.DISCOVER) reply(message(T.ANNOUNCE, m.subarray(4, 8), Buffer.from('FAUXPC01'), u8(0xb8, 0xba, 0xb9, 0xba), u8(1), str(this.name)));
     if (m[3] === T.HELLO) { let at = 33; const text = () => { const n = m[at]; const s = m.toString('utf8', at + 1, at + 1 + n); at += n + 1; return s; }; at = 32; this.hello = { code: m.readUInt32LE(20), layout: m[28], output: m[29], platform: m[30], battery: m[31], name: text(), setup: text() }; reply(message(T.WELCOME, m.subarray(24, 28), u8(0), u32(this.session), u8(0, 0, this.hello.output), str(this.name))); }
     if (m[3] === T.INPUT) { const s = { t: Date.now(), buttons: m.readUInt32LE(12), lx: m.readInt16LE(16), ly: m.readInt16LE(18), rx: m.readInt16LE(20), ry: m.readInt16LE(22), lt: m[24], rt: m[25] }, l = this.states.at(-1); if (!l || ['buttons', 'lx', 'ly', 'rx', 'ry', 'lt', 'rt'].some((k) => l[k] !== s[k])) this.states.push(s); }
     if (m[3] === T.PING) { this.pings++; reply(message(T.PONG, m.subarray(8, 12), u8(0, 0, 0, 0, 0, 0, 0, 255))); }
     if (m[3] === T.BYE) this.bye = true;
   }
+  /** Ne répond plus, comme un PC éteint. */
+  quiet() { this.mute = true; }
   vibrate(large, small) { this.reply?.(message(T.FEEDBACK, u8(large, small, 0, 0, 255))); }
   udp(port = 47800, address = '0.0.0.0') { const s = dgram.createSocket('udp4'); s.on('message', (m, from) => this.take(m, (b) => s.send(b, from.port, from.address))); return new Promise((ok) => s.bind(port, address, () => ok(s))); }
   /** Joue le PC au bout du câble : se branche sur le port de l'application. */
