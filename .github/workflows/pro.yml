@@ -48,7 +48,9 @@ jobs:
         include:
           - { nom: pro, api: 34 }
           - { nom: ancien, api: 31 }       # navigateur interne d'origine sans décodeur : l'application doit le dire
-          - { nom: manette, api: 34 }      # non-régression de la manette G PLAY face à la console simulée
+          # Non-régression de la manette G PLAY face à la console simulée, comme dans construire.yml
+          - { nom: manette, api: 31 }
+          - { nom: manette, api: 34, apres_pc: '1' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,7 +70,7 @@ jobs:
           timeout 300 "$ADB" shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || dire "le téléphone ne finit pas de démarrer"
       - name: Jouer
         timeout-minutes: 8
-        env: { GPLAY_ID: "${{ matrix.nom == 'manette' && 'cd.gplay.controller' || 'cd.gplay.pro' }}", GPLAY_MAIN: "${{ matrix.nom == 'manette' && 'cd.gplay.controller/.MainActivity' || 'cd.gplay.pro/cd.gplay.controller.ProActivity' }}", ANCIEN: "${{ matrix.nom == 'ancien' && '1' || '' }}" }
+        env: { GPLAY_ID: "${{ matrix.nom == 'manette' && 'cd.gplay.controller' || 'cd.gplay.pro' }}", GPLAY_MAIN: "${{ matrix.nom == 'manette' && 'cd.gplay.controller/.MainActivity' || 'cd.gplay.pro/cd.gplay.controller.ProActivity' }}", ANCIEN: "${{ matrix.nom == 'ancien' && '1' || '' }}", APRES_PC: "${{ matrix.apres_pc }}" }
         run: |
           which convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
           PATH="$ANDROID_HOME/platform-tools:$PATH" node android/essai/${{ matrix.nom == 'manette' && 'console' || 'pro' }}.mjs *.apk
@@ -81,9 +83,12 @@ jobs:
       - name: Aperçu du jeu
         if: always() && matrix.nom == 'pro'
         run: node android/essai/apercu.mjs 6-jeu || node android/essai/apercu.mjs 9-arret || true
+      - name: Aperçu du menu
+        if: always() && matrix.nom == 'pro'
+        run: node android/essai/apercu.mjs 8-menu || true
       - name: Aperçu de l'accueil
         if: always() && matrix.nom == 'pro'
         run: node android/essai/apercu.mjs 8-accueil-image || node android/essai/apercu.mjs 5-accueil || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "images-${{ matrix.nom }}", path: android/essai/images, retention-days: 14, if-no-files-found: ignore }
+        with: { name: "images-${{ matrix.nom }}-${{ matrix.api }}", path: android/essai/images, retention-days: 14, if-no-files-found: ignore }
