@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+// G PLAY PRO : une application à part, qui s'installe à côté de la manette G PLAY. Elle reprend ses prises réseau (../app) sans les copier.
+// La clé qui signe l'application n'est jamais dans ce dossier : elle vient de l'environnement (voir docs/CONSTRUIRE.md)
+def key = System.getenv('GPLAY_KEYSTORE')
+
+android {
+    namespace 'cd.gplay.pro'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cd.gplay.pro'
+        minSdk 24
+        targetSdk 35
+        versionCode((System.getenv('GPLAY_BUILD') ?: '1').toInteger())
+        versionName '0.1.' + (System.getenv('GPLAY_BUILD') ?: '0')
+    }
+    signingConfigs {
+        if (key) release {
+            storeFile file(key)
+            storePassword System.getenv('GPLAY_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('GPLAY_KEY_ALIAS')
+            keyPassword System.getenv('GPLAY_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes { release { signingConfig key ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'webp', 'png' }
+    sourceSets.main {
+        java.srcDir '../app/src/main/java'
+        res.srcDir '../../pro/android/res'
+        assets.srcDir layout.buildDirectory.dir('pages').get().asFile
+    }
+}
+// Les modules partagés à la racine, les écrans de PRO dans pro/ : le même rangement que sous Windows
+def pages = tasks.register('pages', Copy) {
+    into layout.buildDirectory.dir('pages/www')
+    from(rootProject.file('../mobile/app')) { exclude 'index.html', '*.webmanifest', 'img/icone-*', 'img/manette-*' }
+    from(rootProject.file('../pro/app')) { into 'pro' }
+}
+tasks.named('preBuild') { dependsOn pages }

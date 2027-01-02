@@ -38,7 +38,13 @@ export const native = {
   paste() { call('paste'); },
   quit() { call('quit'); },
   /** iOS peut vider le stockage d'une page : l'application garde une copie des réglages. */
-  keep(text) { if (ios) call('keep', text); },
+  keep(text) { if (ios || this.info.vault) call('keep', text); },
+  /** Fait vibrer la manette branchée au téléphone (G PLAY PRO). */
+  padRumble(large, small) { call('padRumble', large, small); },
+  /** Une manette est-elle déjà branchée au téléphone ? Réponse par « pad ». */
+  padHello() { if (android?.padHello) call('padHello'); },
+  /** Les paquets d'image en attente, si la liaison directe n'a pas pu s'ouvrir. */
+  mediaPull: android?.mediaPull ? () => call('mediaPull') : null,
   /** Ouvre une page des réglages du téléphone : wifi, bluetooth, partage. */
   openSettings(page) { call('openSettings', page); },
   keepAwake(on) { if (app) call('keepAwake', on); },

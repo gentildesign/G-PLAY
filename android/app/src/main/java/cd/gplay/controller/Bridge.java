@@ -20,9 +20,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /** Ce que la page peut demander au téléphone. Ces appels arrivent hors du fil d'affichage : ils partent sans attendre l'écran. */
-final class Bridge {
+class Bridge {
     private static final String LOOKUP = "psn.flipscreen.games";
-    private final MainActivity activity;
+    final MainActivity activity;
     final Udp udp;
     final BluetoothLink bluetooth;
     final Haptics haptics;
@@ -38,7 +38,7 @@ final class Bridge {
         if (lock != null) lock.setReferenceCounted(false);
     }
 
-    private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.ISO_8859_1); }
+    static byte[] bytes(String s) { return s.getBytes(StandardCharsets.ISO_8859_1); }
 
     @JavascriptInterface public void udpSend(String address, int port, String data) { udp.send(address, port, bytes(data)); }
     @JavascriptInterface public void udpScan(int port, String data) { udp.scan(port, bytes(data)); }
@@ -79,7 +79,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public void share(String text) { start(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)); }
-    private void start(Intent i) { activity.runOnUiThread(() -> { try { activity.startActivity(i); } catch (ActivityNotFoundException e) { Log.w("GPLAY", "ouvrir", e); } }); }
+    void start(Intent i) { activity.runOnUiThread(() -> { try { activity.startActivity(i); } catch (ActivityNotFoundException e) { Log.w("GPLAY", "ouvrir", e); } }); }
 
     /** Rend le texte copié, seulement quand le joueur touche « Coller ». */
     @JavascriptInterface public void paste() {

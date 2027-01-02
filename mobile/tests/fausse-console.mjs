@@ -2,12 +2,12 @@
 // Ses calculs viennent de Node, pas de l'application : une erreur commune aux deux côtés se verrait.
 // SPDX-License-Identifier: AGPL-3.0-only
 import crypto from 'node:crypto'; import dgram from 'node:dgram'; import net from 'node:net';
-import { ControlCipher, StreamCipher, TARGET } from '../app/js/console/ciphers.js'; import * as T from '../app/js/console/tables.js'; import { decode, encode } from '../app/js/console/protobuf.js';
+import { ControlCipher, StreamCipher, TARGET } from '../app/js/console/ciphers.js'; import * as T from '../app/js/console/tables.js'; import { decode, encode } from '../app/js/console/protobuf.js'; import { FakeMedia } from './fausse-image.mjs';
 const cfb = (k, iv, b, back) => { const c = (back ? crypto.createDecipheriv : crypto.createCipheriv)('aes-128-cfb', k, iv); return Buffer.concat([c.update(b), c.final()]); };
 const same = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 
 export class FakeConsole {
-  constructor(o = {}) { Object.assign(this, { address: '127.0.0.1', target: 'ps5_1', pin: 12345678, account: 'AQIDBAUGBwg=', name: 'PS5 du salon', key: '1a2b3c4d', passcode: null, showing: true, enabled: true, asleep: false, busy: 0, loss: 0, early: false, silentName: false, needRehearsal: false, version: null, ...o }); this.secret = crypto.randomBytes(16); this.log = []; this.heard = []; this.presses = []; this.axes = null; this.touch = null; this.state = {}; this.paired = !!o.paired; this.sessions = 0; this.wakes = 0; this.beats = 0; this.traffic = 0; this.badSigns = 0; this.dropped = 0; this.applied = -1; this.axesSeen = -1; }
+  constructor(o = {}) { Object.assign(this, { address: '127.0.0.1', target: 'ps5_1', pin: 12345678, account: 'AQIDBAUGBwg=', name: 'PS5 du salon', key: '1a2b3c4d', passcode: null, showing: true, enabled: true, asleep: false, busy: 0, loss: 0, early: false, silentName: false, needRehearsal: false, version: null, media: null, ...o }); this.secret = crypto.randomBytes(16); this.log = []; this.heard = []; this.presses = []; this.axes = null; this.touch = null; this.state = {}; this.paired = !!o.paired; this.sessions = 0; this.wakes = 0; this.beats = 0; this.traffic = 0; this.badSigns = 0; this.dropped = 0; this.applied = -1; this.axesSeen = -1; }
   get t() { return TARGET[this.target]; }
   lose() { if (Math.random() < this.loss) { this.dropped++; return true; } return false; }
 
@@ -70,7 +70,7 @@ export class FakeConsole {
     const a = this.a; if (!a) return; if (kind === 0 && m.readUInt32BE(1) !== a.mine) return;
     const at = kind === 0 ? 9 : kind === 5 ? 11 : 4, mac = kind === 0 ? 5 : kind === 5 ? 7 : 8, position = m.readUInt32BE(at);
     if (a.keys && !(kind === 0 && a.before.has(m.toString('hex')))) { const c = Buffer.from(m); c.fill(0, mac, mac + 4); if (kind === 0 || kind === 5) c.fill(0, at, at + 4); if (!same(a.keys.theirs.sign(position, c), m.subarray(mac, mac + 4))) { this.badSigns++; return; } } else (a.before ??= new Set()).add(m.toString('hex'));
-    if (kind === 5) { this.traffic++; return; } if (kind === 1 || kind === 6) { this.play(kind, m, a.keys.theirs.apply(position + 16, m.subarray(12))); return; }
+    if (kind === 5) { this.traffic++; this.told = [(this.told?.[0] ?? 0) + m.readUInt16BE(3), (this.told?.[1] ?? 0) + m.readUInt16BE(5)]; return; } if (kind === 1 || kind === 6) { this.play(kind, m, a.keys.theirs.apply(position + 16, m.subarray(12))); return; }
     if (kind !== 0) return; if (m[13] === 10) { if (same(m.subarray(17), a.cookie)) put(this.header(a.tag, 11, 0, Buffer.alloc(0))); return; }
     if (m[13] === 3) { const n = m.readUInt32BE(17); for (const k of a.wait.keys()) if (((k - n) | 0) <= 0) { clearInterval(a.wait.get(k)); a.wait.delete(k); } return; }
     if (m[13] !== 0) return; const n = m.readUInt32BE(17); if (((n - a.next) | 0) >= 0) a.early.set(n, [m[14], m.readUInt16BE(21), m.subarray(25)]); const ready = []; while (a.early.has(a.next)) { ready.push(a.early.get(a.next)); a.early.delete(a.next); a.next = (a.next + 1) >>> 0; }
@@ -85,13 +85,14 @@ export class FakeConsole {
     if (m[1] === 0) {
       const p = decode(m[2]), spec = Buffer.from(Buffer.from(p[3]).toString(), 'base64'), k = this.cipher.encrypt(0, new Uint8Array(spec.length)), json = Buffer.from(spec.map((x, i) => x ^ k[i])); this.big = { version: p[1], session: Buffer.from(p[2]).toString(), end: json.at(-1), spec: JSON.parse(json.subarray(0, -1).toString()) };
       const hs = Buffer.from(this.big.spec.handshakeKey, 'base64'), sign = (x) => crypto.createHmac('sha256', hs).update(x).digest(); this.big.signed = same(sign(p[5]), p[6]); const e = crypto.createECDH('secp256k1'); e.generateKeys(); const secret = Buffer.alloc(32); const x = e.computeSecret(Buffer.from(p[5])); x.copy(secret, 32 - x.length); const mine = e.getPublicKey();
-      const info = () => this.tell(a, 9, 0, encode([1, 13], [15, encode([1, encode([1, 640], [2, 360], [3, new Uint8Array(64)])], [2, new Uint8Array(14)])])); if (this.early) info();
+      const show = this.media && new FakeMedia(this.media.source, null, (n) => { const p = Math.ceil(a.position / 16) * 16; a.position = p + Math.ceil(n / 16) * 16 + 16; return p; }, (b) => a.put(b), this.media), info = () => this.tell(a, 9, 0, encode([1, 13], [15, show ? show.describe(encode) : encode([1, encode([1, 640], [2, 360], [3, new Uint8Array(64)])], [2, new Uint8Array(14)])])); if (this.early) info();
       this.tell(a, 1, 0, encode([1, 1], [3, encode([1, p[1]], [2, 1], [3, true], [4, true], [5, p[2]], [8, mine], [9, sign(mine)])])); a.keys = { mine: new StreamCipher(3, hs, secret), theirs: new StreamCipher(2, hs, secret) }; if (!this.early) setTimeout(info, 30); this.sessions++;
       // De l'image et du son, que le téléphone doit ignorer
+      if (show) { this.show?.stop(); this.show = show; show.keys = a.keys.mine; return; }
       clearInterval(this.noise); this.noise = setInterval(() => { const v = crypto.randomBytes(1200); v[0] = Math.random() < 0.8 ? 2 : 3; a.put(v); }, 20);
-    } else if (m[1] === 3) this.beats++; else if (m[1] === 21) this.controller = decode(m[22]); else if (m[1] === 14) this.infoAck = true; else if (m[1] === 8) { this.bye = Buffer.from(decode(m[10])[1]).toString(); this.stopStream(); }
+    } else if (m[1] === 3) this.beats++; else if (m[1] === 21) this.controller = decode(m[22]); else if (m[1] === 14) { this.infoAck = true; if (this.show && !this.show.on) this.show.start(); } else if (m[1] === 5 || m[1] === 25) { this.asked = [...(this.asked ?? []), m[1] === 5 ? [decode(m[6])[1], decode(m[6])[2]] : 'complète']; this.show?.whole(); } else if (m[1] === 8) { this.bye = Buffer.from(decode(m[10])[1]).toString(); this.stopStream(); }
   }
-  stopStream() { clearInterval(this.noise); for (const w of this.a?.wait.values() ?? []) clearInterval(w); this.a?.wait.clear(); }
+  stopStream() { clearInterval(this.noise); this.show?.stop(); this.show = null; for (const w of this.a?.wait.values() ?? []) clearInterval(w); this.a?.wait.clear(); }
 
   /** Comme la vraie : elle n'applique que les évènements qu'elle n'a pas encore vus. */
   play(kind, m, p) {

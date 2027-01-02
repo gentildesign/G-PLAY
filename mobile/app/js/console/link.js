@@ -14,7 +14,7 @@ const FINAL = new Set(['oubliee', 'compte', 'version', 'prise']);
 
 export class ConsoleLink {
   /** @param events { state(nom, détail), stats(), feedback(f) } ; @param wake réveille une console : (console) -> void */
-  constructor(net, events, wake = () => {}) { this.net = net; this.on = events; this.wake = wake; this.state = 'off'; this.pad = neutral(); this.output = 1; this.player = 255; this.rtt = this.jitter = this.loss = 0; this.battery = 255; this.charging = false; this.test = false; this.pcName = ''; this.console = null; this.transport = null; this.run = 0; this.journal = []; this.isConsole = true; }
+  constructor(net, events, wake = () => {}) { this.net = net; this.on = events; this.wake = wake; this.state = 'off'; this.pad = neutral(); this.output = 1; this.player = 255; this.rtt = this.jitter = this.loss = 0; this.battery = 255; this.charging = false; this.test = false; this.pcName = ''; this.console = null; this.transport = null; this.run = 0; this.journal = []; this.isConsole = true; this.view = this.media = null; }   // « view » et « media » : l'image, pour G PLAY PRO seulement
 
   get live() { return this.state === 'on'; }
   get quality() { return !this.live ? 0 : this.rtt + this.jitter * 2 < 15 ? 4 : this.rtt + this.jitter * 2 < 35 ? 3 : this.rtt < 80 ? 2 : 1; }
@@ -42,13 +42,13 @@ export class ConsoleLink {
 
   async join(here) {
     const c = this.console; let lost; this.ended = new Promise((ok) => { lost = ok; });
-    const say = (t) => this.log(t), session = await open(this.net, c, { log: say, closed: (why) => lost('contrôle ' + why), passcode: (wrong) => new Promise((ok, no) => { if (!here()) { no(); return; } this.answer = (code) => { this.answer = null; this.set('connecting'); ok(code); }; this.refuse = no; this.set('passcode', { wrong }); }) });
+    const say = (t) => this.log(t), session = await open(this.net, c, { log: say, view: this.view ?? undefined, closed: (why) => lost('contrôle ' + why), passcode: (wrong) => new Promise((ok, no) => { if (!here()) { no(); return; } this.answer = (code) => { this.answer = null; this.set('connecting'); ok(code); }; this.refuse = no; this.set('passcode', { wrong }); }) });
     if (!here()) { session.close(); return; } this.session = session; if (session.target !== c.target) c.target = session.target;
-    const stream = await openStream(this.net, c.address, session, { log: say, closed: (why) => lost(why), beat: (d) => { this.jitter = this.rtt ? this.jitter * 0.8 + Math.abs(d - this.rtt) * 0.2 : 0; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; this.on.stats?.(); }, data: (kind, b) => this.receive(kind, b) });
+    const stream = await openStream(this.net, c.address, session, { log: say, view: this.view ?? undefined, secured: (h, s) => this.media?.secure(h, s, TARGET[session.target].ps5), described: (b) => this.media?.describe(b), closed: (why) => lost(why), beat: (d) => { this.jitter = this.rtt ? this.jitter * 0.8 + Math.abs(d - this.rtt) * 0.2 : 0; this.rtt = this.rtt ? this.rtt * 0.7 + d * 0.3 : d; this.on.stats?.(); }, data: (kind, b) => this.receive(kind, b) });
     if (!here()) { farewell(stream); stream.close(); session.close(); return; }
-    this.stream = stream; this.sender = new PadSender(stream, TARGET[session.target].ps5); this.large = this.small = 0; this.color = [0, 0, 0]; let n = 0, heard = stream.heard, mute = 0;
+    this.stream = stream; this.media?.attach(stream); this.sender = new PadSender(stream, TARGET[session.target].ps5); this.large = this.small = 0; this.color = [0, 0, 0]; let n = 0, heard = stream.heard, mute = 0;
     // Un téléphone figé un instant n'a rien pu entendre : seul compte le silence pendant que l'application tourne
-    this.beat = setInterval(() => { stream.traffic(); if (++n % 5 === 0) heartbeat(stream); if (stream.heard !== heard) { heard = stream.heard; mute = 0; } else mute += 200; if (mute > SILENCE || (mute > 400 && performance.now() - heard > ABSENCE)) lost('silence'); }, 200);
+    this.beat = setInterval(() => { stream.traffic(...(this.media?.loss() ?? [])); if (++n % 5 === 0) heartbeat(stream); if (stream.heard !== heard) { heard = stream.heard; mute = 0; } else mute += 200; if (mute > SILENCE || (mute > 400 && performance.now() - heard > ABSENCE)) lost('silence'); }, 200);
     this.set('on'); this.sender.push(this.pad);
   }
 
@@ -65,6 +65,6 @@ export class ConsoleLink {
   /** Met la console en veille, puis se déconnecte. */
   rest() { this.session?.sleep(); this.log('mise en veille demandée'); this.run++; setTimeout(() => this.close(), 300); }
 
-  drop() { clearInterval(this.beat); this.sender?.close(); this.sender = null; this.stream?.close(); this.stream = null; this.session?.close(); this.session = null; this.rtt = this.jitter = 0; this.player = 255; this.on.feedback?.({ large: 0, small: 0, color: [0, 0, 0] }); }
+  drop() { clearInterval(this.beat); this.sender?.close(); this.sender = null; this.stream?.close(); this.stream = null; this.media?.rest(); this.session?.close(); this.session = null; this.rtt = this.jitter = 0; this.player = 255; this.on.feedback?.({ large: 0, small: 0, color: [0, 0, 0] }); }
   close(tell = true) { this.run++; this.refuse?.(); this.refuse = this.answer = null; if (this.stream) { this.sender?.push(neutral()); farewell(this.stream); } if (this.console) this.drop(); this.transport = null; if (tell) { this.console = null; this.set('off'); } }
 }

@@ -36,8 +36,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Affiche la manette (la même page que dans un navigateur) et lui prête les moyens du téléphone. */
-public final class MainActivity extends Activity {
-    private static final String HOST = "gplay.local", HOME = "https://" + HOST + "/";
+public class MainActivity extends Activity {
+    static final String HOST = "gplay.local", HOME = "https://" + HOST + "/";
     static final int ASK_BLUETOOTH = 7;
     private WebView web;
     private Bridge bridge;
@@ -54,8 +54,17 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         p.preferredRefreshRate = fastest(); getWindow().setAttributes(p);
         readBattery(registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
-        bridge = new Bridge(this); open(getIntent());
+        bridge = make(); open(getIntent());
     }
+
+    // Ce que G PLAY PRO (android/pro) change : sa page, son pont, ses informations, et l'image de la console
+    Bridge make() { return new Bridge(this); }
+    String page() { return HOME; }
+    void prepare(WebView v) { }
+    void more(JSONObject info) throws JSONException { }
+    /** Un paquet d'image ou de son de la console. La manette n'en fait rien : la télévision les montre déjà. */
+    void media(byte[] b, int length) { }
+    final WebView view() { return web; }
 
     /** L'écran le plus rapide raccourcit le temps entre le doigt et la commande. */
     @SuppressWarnings("deprecation")
@@ -77,7 +86,7 @@ public final class MainActivity extends Activity {
             // Les bords servent à jouer : le geste « retour » n'y est pas pris
             if (Build.VERSION.SDK_INT >= 29) v.setSystemGestureExclusionRects(List.of(new Rect(0, 0, r - l, b - t)));
         });
-        setContentView(web); immersive(); web.loadUrl(HOME);
+        prepare(web); setContentView(web); immersive(); web.loadUrl(page());
     }
 
     private WebResourceResponse answer(Uri u, Intent from) {
@@ -85,7 +94,7 @@ public final class MainActivity extends Activity {
         try {
             if (!HOST.equals(u.getHost()) || path.contains("..")) throw new IOException("adresse refusée");
             byte[] b; try (InputStream i = getAssets().open("www" + path)) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] k = new byte[16384]; for (int n; (n = i.read(k)) > 0; ) o.write(k, 0, n); b = o.toByteArray(); }
-            if (path.equals("/index.html")) b = new String(b, StandardCharsets.UTF_8).replace("<head>", "<head><script>window.GPLAY_INFO=" + info(from) + "</script>").getBytes(StandardCharsets.UTF_8);
+            if (path.endsWith("/index.html")) b = new String(b, StandardCharsets.UTF_8).replace("<head>", "<head><script>window.GPLAY_INFO=" + info(from) + "</script>").getBytes(StandardCharsets.UTF_8);
             return new WebResourceResponse(type(path), "utf-8", 200, "OK", Map.of("Cache-Control", "no-cache"), new ByteArrayInputStream(b));
         } catch (IOException | JSONException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Absent", Map.of(), new ByteArrayInputStream(new byte[0])); }
     }
@@ -99,7 +108,7 @@ public final class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { Log.w("GPLAY", e); }
         JSONObject o = new JSONObject().put("platform", "android").put("system", "android").put("name", name == null || name.isEmpty() ? Build.MODEL : name).put("version", version)
             .put("haptics", bridge.haptics.present()).put("amplitude", bridge.haptics.graded()).put("bluetooth", bridge.bluetooth.present() ? "direct" : "non").put("cable", "partage").put("battery", battery).put("charging", charging);
-        String pc = from == null ? null : target(from.getData()); if (pc != null) o.put("open", pc);
+        String pc = from == null ? null : target(from.getData()); if (pc != null) o.put("open", pc); more(o);
         return o.toString();
     }
 

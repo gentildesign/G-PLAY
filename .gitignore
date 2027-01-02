@@ -2,6 +2,7 @@ build/
 node_modules/
 android/.gradle/
 android/app/build/
+android/pro/build/
 ios/build/
 **/essai/images/
 *.p12

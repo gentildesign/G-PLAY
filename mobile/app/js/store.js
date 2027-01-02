@@ -14,7 +14,7 @@ const fresh = () => {
 
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? native.info.saved ?? null);
+    const s = JSON.parse((native.info.vault ? null : localStorage.getItem(KEY)) ?? native.info.saved ?? null);
     if (s && s.key?.length === 32 && s.profiles?.length) {
       const base = fresh(); delete base.profiles; delete base.active; delete base.key;
       s.profiles = s.profiles.map((p) => ({ ...newProfile(p.name, p.pad), ...p, ls: { ...stickDefaults(), ...p.ls }, rs: { ...stickDefaults(), ...p.rs } }));
@@ -27,7 +27,7 @@ function load() {
 export const store = load();
 let timer = 0;
 export function save() { clearTimeout(timer); timer = setTimeout(flush, 150); }
-export function flush() { clearTimeout(timer); const text = JSON.stringify(store); native.keep(text); try { localStorage.setItem(KEY, text); } catch { /* navigation privée */ } }
+export function flush() { clearTimeout(timer); const text = JSON.stringify(store); native.keep(text); if (native.info.vault) return; try { localStorage.setItem(KEY, text); } catch { /* navigation privée */ } }
 export const profile = () => store.profiles.find((p) => p.id === store.active) ?? store.profiles[0];
 export const keyBytes = () => Uint8Array.from(store.key.match(/../g), (x) => parseInt(x, 16));
 

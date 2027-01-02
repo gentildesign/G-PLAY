@@ -26,7 +26,7 @@ async function begin(net, c, log) {
 
 /**
  * @param c la console gardée : { address, target, key, secret }
- * @param on { log(texte), passcode(faux) -> promesse du code à quatre chiffres, closed(raison) }
+ * @param on { log(texte), passcode(faux) -> promesse du code à quatre chiffres, closed(raison), view image voulue }
  */
 export async function open(net, c, on) {
   const { target, nonce } = await begin(net, c, on.log), t = TARGET[target], cipher = ControlCipher.session(target, nonce, unhex(c.secret)); on.log('séance acceptée, version ' + t.name);
@@ -34,7 +34,7 @@ export async function open(net, c, on) {
   const seal = (b) => base64(cipher.encrypt(out++, b)), key = new Uint8Array(16); key.set(unhex(c.key));
   const lines = [`GET ${pathOf(target, 'ctrl')} HTTP/1.1`, `Host: ${c.address}:${PORT}`, 'User-Agent: remoteplay Windows', 'Connection: keep-alive', 'Content-Length: 0', `RP-Auth: ${seal(key)}`, `RP-Version: ${t.name}`,
     `RP-Did: ${seal(concat(unhex('00180000000700400080'), random(16), new Uint8Array(6)))}`, 'RP-ControllerType: 3', 'RP-ClientType: 11', `RP-OSType: ${seal(bytes('Win10.0.0\0'))}`, 'RP-ConPath: 1'];
-  if (t.ps5) lines.push('RP-PadProcNo: 3'); if (!t.old) lines.push(`RP-StartBitrate: ${seal(new Uint8Array(4))}`); if (t.ps5) lines.push(`RP-StreamingType: ${seal(Uint8Array.of(1, 0, 0, 0))}`);
+  if (t.ps5) lines.push('RP-PadProcNo: 3'); if (!t.old) lines.push(`RP-StartBitrate: ${seal(new Uint8Array(4))}`); if (t.ps5) lines.push(`RP-StreamingType: ${seal(Uint8Array.of(on.view?.kind === 'h265' ? 2 : 1, 0, 0, 0))}`);
 
   const send = (type, payload = null) => { if (over) return; const h = new Uint8Array(8), v = new DataView(h.buffer); v.setUint32(0, payload?.length ?? 0); v.setUint16(4, type); socket.send(payload ? concat(h, cipher.encrypt(out++, payload)) : h); };
   const settle = (id) => {

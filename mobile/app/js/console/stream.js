@@ -1,5 +1,5 @@
 // Le flux entre le téléphone et la console, par-dessus UDP : il porte la poignée de main, puis les commandes.
-// La console y envoie aussi l'image et le son du jeu ; le téléphone les jette, la télévision les montre déjà.
+// La console y envoie aussi l'image et le son du jeu : G PLAY les jette, G PLAY PRO les confie à media/screen.js.
 // Porté en JavaScript depuis chiaki-ng (lib/src/takion.c et streamconnection.c). Voir LICENCE.txt.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { base64, bytes, concat, hmac, KeyPair, random, same, text } from './crypto.js';
@@ -72,12 +72,14 @@ export class Stream {
     if (!this.local) return; const b = new Uint8Array(12 + payload.length), v = new DataView(b.buffer), at = this.advance(payload.length + 16); b[0] = type; v.setUint16(1, number & 0xffff); b[3] = count; b.set(this.local.apply(at + 16, payload), 12); v.setUint32(4, at >>> 0); b.set(this.local.sign(at, b), 8); this.socket.send(b);
   }
   /** Dit à la console que la route est bonne : sans ces nouvelles, elle croit le lecteur perdu. */
-  traffic() { if (!this.local) return; const b = new Uint8Array(15), at = this.advance(15); b[0] = 5; b.set(this.local.sign(at, b), 7); new DataView(b.buffer).setUint32(11, at >>> 0); this.socket.send(b); }
+  traffic(received = 0, lost = 0) { if (!this.local) return; const b = new Uint8Array(15), at = this.advance(15), v = new DataView(b.buffer); b[0] = 5; v.setUint16(3, Math.min(received, 65535)); v.setUint16(5, Math.min(lost, 65535)); b.set(this.local.sign(at, b), 7); v.setUint32(11, at >>> 0); this.socket.send(b); }
   close() { clearInterval(this.timer); this.timer = 0; this.socket?.close(); }
 }
 
-/** Ce que l'on demande : la plus petite image possible, puisque le téléphone ne l'affiche pas. */
-export const launch = (ps5, handshake) => `{"sessionId":"sessionId4321","streamResolutions":[{"resolution":{"width":640,"height":360},"maxFps":30,"score":10}],"network":{"bwKbpsSent":2000,"bwLoss":0.001000,"mtu":${MTU},"rtt":1,"ports":[53,2053]},"slotId":1,"appSpecification":{"minFps":30,"minBandwidth":0,"extTitleId":"ps3","version":1,"timeLimit":1,"startTimeout":100,"afkTimeout":100,"afkTimeoutDisconnect":100},"konan":{"ps3AccessToken":"accessToken","ps3RefreshToken":"refreshToken"},"requestGameSpecification":{"model":"bravia_tv","platform":"android","audioChannels":"5.1","language":"sp","acceptButton":"X","connectedControllers":["xinput","ds3","ds4"],"yuvCoefficient":"bt601","videoEncoderProfile":"hw4.1","audioEncoderProfile":"audio1"${ps5 ? ',"adaptiveStreamMode": "resize"' : ''}},"userProfile":{"onlineId":"psnId","npId":"npId","region":"US","languagesUsed":["en","jp"]},${ps5 ? '"videoCodec":"avc","dynamicRange":"SDR",' : ''}"handshakeKey":"${base64(handshake)}"}`;
+/** La plus petite image possible : pour une manette seule, qui ne l'affiche pas. */
+const SMALL = { width: 640, height: 360, fps: 30, rate: 2000, kind: 'h264' };
+/** Ce que l'on demande à la console. */
+export const launch = (ps5, handshake, view = SMALL) => `{"sessionId":"sessionId4321","streamResolutions":[{"resolution":{"width":${view.width},"height":${view.height}},"maxFps":${view.fps},"score":10}],"network":{"bwKbpsSent":${view.rate},"bwLoss":0.001000,"mtu":${MTU},"rtt":1,"ports":[53,2053]},"slotId":1,"appSpecification":{"minFps":30,"minBandwidth":0,"extTitleId":"ps3","version":1,"timeLimit":1,"startTimeout":100,"afkTimeout":100,"afkTimeoutDisconnect":100},"konan":{"ps3AccessToken":"accessToken","ps3RefreshToken":"refreshToken"},"requestGameSpecification":{"model":"bravia_tv","platform":"android","audioChannels":"5.1","language":"sp","acceptButton":"X","connectedControllers":["xinput","ds3","ds4"],"yuvCoefficient":"bt601","videoEncoderProfile":"hw4.1","audioEncoderProfile":"audio1"${ps5 ? ',"adaptiveStreamMode": "resize"' : ''}},"userProfile":{"onlineId":"psnId","npId":"npId","region":"US","languagesUsed":["en","jp"]},${ps5 ? `"videoCodec":"${view.kind === 'h265' ? 'hevc' : 'avc'}","dynamicRange":"SDR",` : ''}"handshakeKey":"${base64(handshake)}"}`;
 
 /** Une séance d'essai du réseau, que l'application officielle fait avant la vraie. Son échec n'empêche rien. */
 async function rehearse(net, address, log) {
@@ -85,28 +87,28 @@ async function rehearse(net, address, log) {
   try { await s.open(3000); s.send(1, encode([1, TYPE.BIG], [2, encode([1, 9], [2, ''], [3, ''], [4, ''])])); setTimeout(() => heard(false), 2000); log('essai du réseau : ' + (await got ? 'réponse reçue' : 'sans réponse')); s.send(1, encode([1, TYPE.DISCONNECT], [10, encode([1, 'Client Disconnecting'])])); } catch { log('essai du réseau : port fermé'); } finally { s.close(); }
 }
 
-/** Ouvre le flux et branche la manette. @param session rendue par session.js */
+/** Ouvre le flux et branche la manette. @param session rendue par session.js ; @param on.view image voulue, on.secured(clé, secret) et on.described(octets) pour la lire */
 export async function openStream(net, address, session, on) {
   const { ps5 } = TARGET[session.target], make = () => new Stream(net, address, 9296, { log: on.log, beat: on.beat, data: (t, b) => data(t, b) });
   let s = make(), pass, stop, stage = 'bang', early = null, on2 = false; const handshake = random(16), pair = new KeyPair();
   const step = (what, f) => new Promise((ok, no) => { const t = setTimeout(() => no(new ConsoleError('attente', what)), 7000); pass = () => { clearTimeout(t); ok(); }; stop = (e) => { clearTimeout(t); no(e); }; f?.(); });
-  const info = () => { s.send(9, encode([1, TYPE.STREAMINFOACK])); s.send(1, encode([1, TYPE.CONTROLLER], [22, encode([2, true], [3, 2])])); stage = 'jeu'; pass(); };
+  const info = (m) => { if (m?.[15]) on.described?.(m[15]); s.send(9, encode([1, TYPE.STREAMINFOACK])); s.send(1, encode([1, TYPE.CONTROLLER], [22, encode([2, true], [3, 2])])); stage = 'jeu'; pass(); };
   const data = (kind, b) => {
     if (kind) { if (on2) on.data(kind, b); return; } const m = decode(b); if (!m) return;
     if (m[1] === TYPE.DISCONNECT) { const why = text(decode(m[10] ?? new Uint8Array(0))?.[1] ?? []); on.log('la console a fermé le flux : ' + why); if (on2) on.closed(why); else stop?.(new ConsoleError('ferme', why)); return; }
-    if (stage === 'bang' && m[1] === TYPE.STREAMINFO) { early = true; return; }
+    if (stage === 'bang' && m[1] === TYPE.STREAMINFO) { early = m; return; }
     if (stage === 'bang' && m[1] === TYPE.BANG) {
       const p = decode(m[3] ?? new Uint8Array(0)) ?? {}; if (!p[4] || !p[3]) { stop(new ConsoleError('version', 'flux')); return; }
       if (!p[8] || !p[9] || !same(hmac(handshake, p[8]), p[9])) { stop(new ConsoleError('inconnue', 'clé de la console')); return; }
-      try { s.secure(handshake, pair.shared(p[8])); } catch (e) { stop(new ConsoleError('inconnue', e.message)); return; } stage = 'info'; pass();
-    } else if (stage === 'info' && m[1] === TYPE.STREAMINFO) info();
+      try { const secret = pair.shared(p[8]); s.secure(handshake, secret); on.secured?.(handshake, secret); } catch (e) { stop(new ConsoleError('inconnue', e.message)); return; } stage = 'info'; pass();
+    } else if (stage === 'info' && m[1] === TYPE.STREAMINFO) info(m);
   };
   try {
     try { await s.open(4000); } catch { await rehearse(net, address, on.log); s = make(); await s.open(6000); }
-    on.log('flux ouvert'); const j = bytes(launch(ps5, handshake) + '\0'), k = session.cipher.encrypt(0, new Uint8Array(j.length)), spec = base64(j.map((x, i) => x ^ k[i]));
+    on.log('flux ouvert'); const j = bytes(launch(ps5, handshake, on.view) + '\0'), k = session.cipher.encrypt(0, new Uint8Array(j.length)), spec = base64(j.map((x, i) => x ^ k[i]));
     const big = encode([1, TYPE.BIG], [2, encode([1, ps5 ? 12 : 9], [2, session.name], [3, spec], [4, new Uint8Array(4)], [5, pair.publicKey], [6, hmac(handshake, pair.publicKey)])]);
     await step('présentation', () => s.long(1, big)); on.log('chiffrement en place'); // Les deux réponses arrivent parfois ensemble : la seconde est alors déjà traitée
-    await step('description', () => { if (stage === 'jeu') pass(); else if (early) info(); }); on.log('manette branchée'); on2 = true; return s;
+    await step('description', () => { if (stage === 'jeu') pass(); else if (early) info(early); }); on.log('manette branchée'); on2 = true; return s;
   } catch (e) { try { s.send(1, encode([1, TYPE.DISCONNECT], [10, encode([1, 'Client Disconnecting'])])); } catch { /* jamais ouvert */ } s.close(); throw e; }
 }
 export const farewell = (s) => { for (let i = 0; i < 2; i++) s.send(1, encode([1, TYPE.DISCONNECT], [10, encode([1, 'Client Disconnecting'])])); };
