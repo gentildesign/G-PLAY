@@ -26,13 +26,15 @@ final class PadReader implements InputManager.InputDeviceListener {
     PadReader(MainActivity a) { activity = a; manager = (InputManager) a.getSystemService(Context.INPUT_SERVICE); manager.registerInputDeviceListener(this, null); }
     void close() { manager.unregisterInputDeviceListener(this); }
 
-    private static boolean isPad(InputDevice d) { return d != null && !d.isVirtual() && ((d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (d.getSources() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK); }
+    /** Des touches ou un capteur du téléphone se disent parfois « manette » : on veut de vrais boutons et un vrai joystick. */
+    private static boolean isPad(InputDevice d) { return d != null && !d.isVirtual() && d.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]; }
     /** Une manette déjà branchée à l'ouverture : la page sait qu'elle est là sans attendre un bouton. */
-    void hello() { if (id == NONE) for (int i : manager.getInputDeviceIds()) { InputDevice d = manager.getInputDevice(i); if (isPad(d)) { take(d); break; } } if (id != NONE) tell(); }
+    void hello() { if (id == NONE || !isPad(manager.getInputDevice(id))) for (int i : manager.getInputDeviceIds()) { InputDevice d = manager.getInputDevice(i); if (isPad(d)) { take(d); break; } } if (id != NONE) tell(); }
 
     private void take(InputDevice d) { if (d.getId() == id) return; id = d.getId(); name = label(d); keys = hat = 0; lx = ly = rx = ry = lt = rt = 0; leftKey = rightKey = false; }
     private static String label(InputDevice d) {
         if (d.getVendorId() == 0x054c) switch (d.getProductId()) { case 0x0ce6: return "DualSense"; case 0x0df2: return "DualSense Edge"; case 0x05c4: case 0x09cc: return "DualShock 4"; default: }
+        if (d.isVirtual()) return "Manette";
         return d.getVendorId() == 0x045e ? "Manette Xbox" : d.getName() == null ? "Manette" : d.getName();
     }
 
@@ -73,7 +75,7 @@ final class PadReader implements InputManager.InputDeviceListener {
         if (force < 8) v.cancel(); else if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(1000, v.hasAmplitudeControl() ? force : VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(1000);
     }
 
-    @Override public void onInputDeviceAdded(int i) { if (id == NONE && isPad(manager.getInputDevice(i))) hello(); }
+    @Override public void onInputDeviceAdded(int i) { if (isPad(manager.getInputDevice(i))) hello(); }
     @Override public void onInputDeviceChanged(int i) { }
     @Override public void onInputDeviceRemoved(int i) { if (i == id) { id = NONE; keys = hat = 0; activity.event("pad-gone"); hello(); } }
 }

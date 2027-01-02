@@ -10,7 +10,7 @@ const HELD = 1500, CROWD = 8, FULL = 45, TIRED = 700;   // paquets gardés avant
 const now = () => performance.now(), say = (m) => postMessage(m);
 let canvas = null, pen = null, socket = null, url = null, speaker = null, cipher = null, ps5 = true, kind = 'h264', held = [], ready = false, run = 0;
 let pictures = null, sounds = null, video = null, voice = null, config = null, fresh = true, beat = 0, sounded = 0, shape = null;
-const sent = new Map(), count = { bytes: 0, packets: 0, forged: 0, shown: 0, late: 0, errors: 0 }, times = [], gaps = []; let refused = 0, lastPicture = 0, crowded = 0;
+const sent = new Map(), count = { bytes: 0, packets: 0, forged: 0, shown: 0, late: 0, errors: 0 }, times = [], gaps = [], kept = []; let refused = 0, lastPicture = 0, crowded = 0;
 
 // ---------------------------------------------------------------- arrivée
 
@@ -64,7 +64,7 @@ function picture(p) {
 }
 
 function show(frame) {
-  const t = sent.get(frame.timestamp); if (t) { sent.delete(frame.timestamp); times.push(now() - t); if (times.length > 240) times.shift(); }
+  const t = sent.get(frame.timestamp); if (t) { sent.delete(frame.timestamp); times.push(now() - t); if (times.length > 240) times.shift(); kept.push(sent.size); if (kept.length > 240) kept.shift(); }
   const w = frame.displayWidth, h = frame.displayHeight; if (canvas) { if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; pen = canvas.getContext('2d', { alpha: false, desynchronized: true }); } pen.drawImage(frame, 0, 0, w, h); }
   if (shape !== `${w}x${h}`) { shape = `${w}x${h}`; say({ shape: [w, h] }); } frame.close(); count.shown++;
 }
@@ -87,13 +87,13 @@ let was = { t: now(), bytes: 0, shown: 0, whole: 0, got: 0, lost: 0 }, told = [0
 function measure() {
   const c = pictures?.count, s = sounds?.count; if (!c) return; const got = c.received, lost = c.missing; say({ traffic: [got - told[0], lost - told[1]] }); told = [got, lost]; if (++beat % 5) return;
   const t = now(), dt = (t - was.t) / 1000, g = got - was.got, l = lost - was.lost, step = middle(gaps);
-  say({ stats: { received: (c.whole + c.dropped - was.whole) / dt, shown: (count.shown - was.shown) / dt, rate: (count.bytes - was.bytes) * 8 / 1000 / dt, loss: g + l > 0 ? l / (g + l) : 0, decode: middle(times), worst: middle(times, 0.95), jitter: middle(gaps.map((x) => Math.abs(x - step)), 0.9), repaired: c.repaired, dropped: c.dropped, late: count.late, errors: count.errors, forged: count.forged, total: count.shown, silent: s.silent, size: shape, codec: config?.codec, hard: config?.hard } });
+  say({ stats: { received: (c.whole + c.dropped - was.whole) / dt, shown: (count.shown - was.shown) / dt, rate: (count.bytes - was.bytes) * 8 / 1000 / dt, loss: g + l > 0 ? l / (g + l) : 0, decode: middle(times), worst: middle(times, 0.95), kept: middle(kept), jitter: middle(gaps.map((x) => Math.abs(x - step)), 0.9), repaired: c.repaired, dropped: c.dropped, late: count.late, errors: count.errors, forged: count.forged, total: count.shown, silent: s.silent, size: shape, codec: config?.codec, hard: config?.hard } });
   was = { t, bytes: count.bytes, shown: count.shown, whole: c.whole + c.dropped, got, lost };
 }
 setInterval(measure, 200);
 
 function rest() {
-  run++; ready = false; cipher = null; held = []; for (const d of [video, voice]) if (d && d.state !== 'closed') d.close(); video = voice = pictures = sounds = null; sent.clear(); times.length = gaps.length = 0; lastPicture = 0; told = [0, 0]; shape = null;
+  run++; ready = false; cipher = null; held = []; for (const d of [video, voice]) if (d && d.state !== 'closed') d.close(); video = voice = pictures = sounds = null; sent.clear(); times.length = gaps.length = kept.length = 0; lastPicture = 0; told = [0, 0]; shape = null;
   Object.assign(count, { bytes: 0, packets: 0, forged: 0, shown: 0, late: 0, errors: 0 }); was = { t: now(), bytes: 0, shown: 0, whole: 0, got: 0, lost: 0 }; speaker?.postMessage({ empty: true });
 }
 

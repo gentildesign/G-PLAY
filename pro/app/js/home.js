@@ -9,10 +9,14 @@ import { save, store } from '../../js/store.js';
 import { pro, sayView, viewFor } from './options.js';
 import { PAIR, PATH } from './texts.js';
 
+const PATIENCE = 4000;
+
 export class Home {
   constructor(app) { this.app = app; this.root = h('section.home', { hidden: true }); this.step = null; this.form = { pin: '', name: store.psn }; app.stage.append(this.root); }
   get open() { return !this.root.hidden; }
-  show(step = null) { this.step = step ?? (store.consoles.length ? null : pro.seen ? { name: 'search' } : { name: 'welcome' }); this.root.hidden = false; this.app.stage.dataset.screen = 'home'; consoles.watch(true); this.draw(); }
+  /** La console n'a pas encore eu le temps de répondre. */
+  get early() { return performance.now() - this.since < PATIENCE; }
+  show(step = null) { this.step = step ?? (store.consoles.length ? null : pro.seen ? { name: 'search' } : { name: 'welcome' }); this.root.hidden = false; this.app.stage.dataset.screen = 'home'; consoles.watch(true); this.since = performance.now(); clearTimeout(this.later); this.later = setTimeout(() => this.refresh(), PATIENCE + 50); this.draw(); }
   hide() { this.root.hidden = true; consoles.watch(false); }
   go(name, more) { this.step = name && { name, ...more }; this.problem = null; this.busy = false; this.draw(); }
   /** Redessine sans voler le champ où l'on écrit. */
@@ -22,10 +26,10 @@ export class Home {
   backdrop(s) { const last = s === 'main' && this.app.lastPicture(this.chosen?.id); return last ? h('img', { src: last, alt: '' }) : h('div.glow', h('i')); }
 
   get chosen() { const list = consoles.list.filter((c) => c.paired); return list.find((c) => c.id === (this.pick ?? store.last_console)) ?? list[0] ?? null; }
-  say(c) { const far = pro.road === 'far' && pro.far[c.id]; return far ? 'À distance' : c.away ? 'Ne répond pas pour l’instant' : !c.ready ? 'En veille' : c.game ? `Allumée, ${c.game}` : 'Allumée'; }
+  say(c) { const far = pro.road === 'far' && pro.far[c.id]; return far ? 'À distance' : c.away ? (this.early ? 'Recherche…' : 'Ne répond pas pour l’instant') : !c.ready ? 'En veille' : c.game ? `Allumée, ${c.game}` : 'Allumée'; }
 
   main() {
-    const c = this.chosen; if (!c) return this.search(); const others = consoles.list.filter((x) => x.paired && x.id !== c.id), far = pro.far[c.id], { pads } = this.app, mute = c.away && !(far && pro.road === 'far');
+    const c = this.chosen; if (!c) return this.search(); const others = consoles.list.filter((x) => x.paired && x.id !== c.id), far = pro.far[c.id], { pads } = this.app, mute = c.away && !this.early && !(far && pro.road === 'far');
     return [[h('h1', c.name), h('p.state', { 'data-on': String(!c.away && !!c.ready) }, h('i.dot'), this.say(c), !c.away && c.road && pro.road !== 'far' && `, ${ROADS[c.road] ?? 'Wi-Fi'}`),
       far && h('div.switch', { role: 'group', ariaLabel: 'Chemin' }, [['local', 'À la maison'], ['far', 'À distance']].map(([k, t]) => h('button' + (pro.road === k ? '.on' : ''), { onclick: () => { pro.road = k; save(); this.draw(); } }, t))),
       h('button.start', { onclick: () => this.start(c) }, h('i.tri'), !c.away && !c.ready ? 'Réveiller et jouer' : 'Jouer'), mute && h('p.help', 'Allumez-la, ou vérifiez qu’elle est sur le même réseau que cet appareil.')],

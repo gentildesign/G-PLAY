@@ -18,6 +18,8 @@ public final class ProActivity extends MainActivity {
     PadReader pads;
 
     @Override protected void onCreate(Bundle state) { vault = new Vault(this); media = new MediaLink("https://" + HOST); pads = new PadReader(this); super.onCreate(state); }
+    /** Un appel, un message, l'accueil : la page rend la console pendant qu'elle le peut encore. */
+    @Override protected void onStop() { event("hide"); super.onStop(); }
     @Override protected void onDestroy() { pads.close(); media.close(); super.onDestroy(); }
 
     @Override Bridge make() { return new ProBridge(this); }

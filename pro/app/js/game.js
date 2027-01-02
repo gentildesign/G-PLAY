@@ -36,7 +36,7 @@ export class Game {
   show() { this.root.hidden = false; this.app.stage.dataset.screen = 'game'; this.surface.enabled = true; this.surface.build(); this.pads(); this.wake(); this.measure(pro.measures); this.status(); }
   hide() { this.root.hidden = true; this.app.stage.dataset.screen = ''; this.sheet.hidden = true; this.veil.hidden = true; clearTimeout(this.late); }
   /** Garde la dernière image pour l'accueil, puis raccroche proprement. */
-  async leave({ rest = false } = {}) { if (this.picture) await this.app.keepPicture(this.canvas, this.console); if (rest) this.link.rest(); else this.link.close(); this.silence(); native.keepAwake(false); this.full(false); this.hide(); this.app.home.show(); }
+  async leave({ rest = false } = {}) { if (this.picture) await this.app.keepPicture(this.canvas, this.console); if (rest) this.link.rest(); else this.link.close(); this.silence(); native.keepAwake(false); this.full(false); this.hide(); this.app.stage.querySelector('.toast')?.remove(); this.app.home.show(); }
   silence() { this.extra = neutral(); this.app.pads.rumble(0, 0); native.rumble(0, 0); }
   /** Reprend la séance avec les nouveaux réglages d'image. */
   again() { const c = this.console; this.link.close(); this.menu(false); this.play({ ...c, ready: true }); }
@@ -96,7 +96,7 @@ export class Game {
   }
   measure(on) { pro.measures = on; save(); this.measures.hidden = !on; if (on) this.write(); }
   rows() {
-    const s = this.stats ?? {}, { link } = this, sound = this.screen?.sound ?? {}; return [['Image', s.size ? s.size.replace('x', ' sur ') : 'aucune'], ['Reçues', `${num(s.received)} par seconde`], ['Affichées', `${num(s.shown)} par seconde`], ['Débit', `${num((s.rate ?? 0) / 1000, 1)} Mbit/s`], ['Paquets perdus', `${num((s.loss ?? 0) * 100, 1)} %`], ['Réparées, perdues', `${s.repaired ?? 0}, ${s.dropped ?? 0}`], ['Aller-retour', `${num(link.rtt, 1)} ms`], ['Irrégularité', `${num(s.jitter, 1)} ms`], ['Décodage', `${num(s.decode, 1)} ms, ${s.hard ? 'puce' : 'processeur'}`], ['Réserve de son', `${num(sound.level)} ms, ${sound.holes ?? 0} coupure${sound.holes > 1 ? 's' : ''}`]];
+    const s = this.stats ?? {}, { link } = this, sound = this.screen?.sound ?? {}; return [['Image', s.size ? s.size.replace('x', ' sur ') : 'aucune'], ['Reçues', `${num(s.received)} par seconde`], ['Affichées', `${num(s.shown)} par seconde`], ['Débit', `${num((s.rate ?? 0) / 1000, 1)} Mbit/s`], ['Paquets perdus', `${num((s.loss ?? 0) * 100, 1)} %`], ['Réparées, perdues', `${s.repaired ?? 0}, ${s.dropped ?? 0}`], ['Aller-retour', `${num(link.rtt, 1)} ms`], ['Irrégularité', `${num(s.jitter, 1)} ms`], ['Décodage', `${num(s.decode, 1)} ms, ${s.hard ? 'puce' : 'processeur'}${s.kept > 0 ? `, ${s.kept} en attente` : ''}`], ['Réserve de son', `${num(sound.level)} ms, ${sound.holes ?? 0} coupure${sound.holes > 1 ? 's' : ''}`]];
   }
   write() { this.measures.replaceChildren(...this.rows().map(([k, v]) => h('p', h('span', k), h('b', v)))); }
 

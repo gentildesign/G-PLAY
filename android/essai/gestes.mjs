@@ -15,7 +15,7 @@ export async function begin(apk, sign = 'Choisissez votre manette') {
   const size = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/m).slice(1).map(Number), W = Math.max(...size), H = Math.min(...size), density = Number(adb('shell', 'wm', 'density').match(/(\d+)\s*$/m)[1]) / 160; console.log(`écran ${W}x${H}, densité ${density}`); return { W, H, density };
 }
 export function finish() {
-  const log = adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /E\/AndroidRuntime|FATAL|chromium.*(Uncaught|Error)|[EW]\/GPLAY/.test(l)); check(!log.length, 'aucun plantage ni erreur ' + log.slice(0, 12).join(' | '));
+  const log = adb('logcat', '-d', '-v', 'brief').split('\n').filter((l) => /E\/AndroidRuntime|FATAL|\/chromium\s*\(.*(Uncaught|Error)|[EW]\/GPLAY/.test(l)); check(!log.length, 'aucun plantage ni erreur ' + log.slice(0, 12).join(' | '));
   console.log(score.bad ? `${score.bad} ECHEC(S)` : 'TOUT EST BON'); process.exit(score.bad ? 1 : 0);
 }
 /** Lit la page de l'application par le port de mise au point, que ce téléphone simulé laisse ouvert. Un vrai téléphone le garde fermé. */

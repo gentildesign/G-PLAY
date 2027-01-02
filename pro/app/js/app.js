@@ -44,13 +44,14 @@ finder.begin(); consoles.begin(); app.link.net = consoles.net; consoles.net.onno
 function fit() { const s = getComputedStyle(safe); for (const [k, n] of [['--st', 'Top'], ['--sr', 'Right'], ['--sb', 'Bottom'], ['--sl', 'Left']]) stage.style.setProperty(k, (parseFloat(s['padding' + n]) || 0) + 'px'); if (app.game.open) app.game.surface.layout(); }
 addEventListener('resize', fit); native.on('safe', fit);
 // Sur un téléphone, le clavier couvre la moitié basse : le champ touché monte au-dessus
-addEventListener('focusin', (e) => { const f = e.target, box = f.closest?.('.body, .page'); if (!box || !f.matches('input:not([type=range])') || !matchMedia('(pointer: coarse)').matches || innerHeight > 620) return; const t = f.closest('.field, .set') ?? f; box.style.transform = `translateY(${Math.min(0, 16 - t.getBoundingClientRect().top)}px)`; stage.classList.add('typing'); });
+addEventListener('focusin', (e) => { const f = e.target, box = f.closest?.('.body, .page'); if (!box || !f.matches('input:not([type=range])') || native.info.platform === 'windows' || innerHeight > 620) return; const t = f.closest('.field, .set') ?? f; box.style.transform = `translateY(${Math.min(0, 16 - t.getBoundingClientRect().top)}px)`; stage.classList.add('typing'); });
 addEventListener('focusout', (e) => { const box = e.target.closest?.('.body, .page'); if (box) box.style.transform = ''; stage.classList.remove('typing'); app.home.stale && setTimeout(() => { if (!document.activeElement?.matches('input')) { app.home.stale = false; app.home.refresh(); } }, 200); });
 let back = -9999; const goBack = () => { if (app.settings.open) app.settings.hide(); else if (app.game.open) app.game.back(); else if (app.home.step && store.consoles.length) app.home.go(null); else if (native.info.platform === 'windows') return; else if (performance.now() - back < 2000) native.quit(); else { back = performance.now(); toast('Encore une fois pour quitter'); } };
 native.on('back', goBack); addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); goBack(); } });
 native.on('gone', () => toast('G PLAY PRO s’est arrêté. Relancez-le.'));
 // Application cachée : on raccroche au lieu de garder la console occupée ; au retour, un toucher reprend
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); if (native.info.platform === 'android' && document.hidden && app.link.transport) { app.away = app.game.console; app.link.close(); } else if (!document.hidden && app.away) { const c = app.away; app.away = null; if (app.game.open) app.game.play({ ...c, ready: true }); } });
+const hang = () => { flush(); if (native.info.platform !== 'android' || !app.link.transport) return; app.away = app.game.console; app.link.log('application cachée : console libérée'); app.link.close(); };
+native.on('hide', hang); document.addEventListener('visibilitychange', () => { if (document.hidden) hang(); else if (app.away) { const c = app.away; app.away = null; if (app.game.open) app.game.play({ ...c, ready: true }); } });
 addEventListener('pagehide', () => { flush(); app.link.close(); });
 
 fit(); app.pads.begin(); await measureDevice(); app.home.show(); document.documentElement.classList.add('ready');
